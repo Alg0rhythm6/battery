@@ -5,12 +5,25 @@ struct PowerReading {
     let connected: Bool?
     let charging: Bool?
     let percent: Int?
-    let input: Double?
-    let load: Double?
-    let battery: Double?
+    private(set) var input: Double?
+    private(set) var load: Double?
+    private(set) var battery: Double?
     let systemMinutes: Int?
+    /// Energy left to use (on battery) or to add (while charging), Wh.
     let energyWh: Double?
+    /// Energy of a full charge, Wh.
+    let capacityWh: Double?
+    /// Charge level as a fraction 0...1, from raw mAh (finer than the whole-number percent).
+    let charge: Double?
+    /// Raw remaining charge, mAh, and pack voltage, V (both from the gauge, ~30–40 s updates).
+    let chargeMah: Double?
+    let voltage: Double?
     let full: Bool
+    /// When the battery gauge last refreshed these values (roughly every 30–40 s).
+    let updated: Date?
+    /// True when input, load and battery power came from the SMC (live, ~1 s)
+    /// rather than the battery gauge.
+    private(set) var realtime = false
 
     static func read() -> Self {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
@@ -19,7 +32,25 @@ struct PowerReading {
         var properties: Unmanaged<CFMutableDictionary>?
         guard IORegistryEntryCreateCFProperties(service, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS
         else { return Self([:]) }
-        return Self(properties?.takeRetainedValue() as? [String: Any] ?? [:])
+        var reading = Self(properties?.takeRetainedValue() as? [String: Any] ?? [:])
+        reading.applyRealtime(
+            systemPower: SMC.shared.float(SMC.systemPower), adapterPower: SMC.shared.float(SMC.adapterPower))
+        return reading
+    }
+
+    /// Replaces the gauge's slow power figures with live SMC readings when present.
+    /// Battery net power is what the adapter delivers minus what the system draws;
+    /// on battery that is simply minus the system power.
+    mutating func applyRealtime(systemPower: Double?, adapterPower: Double?) {
+        guard let system = systemPower, (0...500).contains(system), connected != nil else { return }
+        // Plugged in, the adapter powers the system, so a near-zero PDTR is a reading that
+        // hasn't caught up (just plugged in) rather than discharge; keep the gauge values then.
+        let adapter = connected == true ? adapterPower.flatMap { (0.5...500).contains($0) ? $0 : nil } : 0
+        guard let adapter else { return }
+        input = adapter
+        load = system
+        battery = adapter - system
+        realtime = true
     }
 
     init(_ values: [String: Any]) {
@@ -55,8 +86,16 @@ struct PowerReading {
             (0...maximum).contains(current), (1000...30000).contains(voltage)
         {
             energyWh = (filling ? maximum - current : current) * voltage / 1_000_000
+            capacityWh = maximum * voltage / 1_000_000
+            charge = current / maximum
+            chargeMah = current
+            self.voltage = voltage / 1000
         } else {
             energyWh = nil
+            capacityWh = nil
+            charge = nil
+            chargeMah = nil
+            self.voltage = nil
         }
         // Cast per key so one non-numeric entry can't drop the whole dictionary.
         let telemetryValues = values["PowerTelemetryData"] as? [String: Any]
@@ -66,26 +105,32 @@ struct PowerReading {
             guard let number = telemetry(key), abs(Double(number.int64Value)) < 500_000 else { return nil }
             return Double(number.int64Value) / 1000
         }
-        // On battery power, some Macs report a negative load and positive discharge.
+        // The gauge only refreshes every 30–40 s. Right after unplugging, the first
+        // snapshot can still carry the charging current: SystemLoad < 0 and battery
+        // power > 0 while ExternalConnected is already false. Those numbers are stale,
+        // so treat them as unknown instead of flipping their sign.
         let systemLoad = watts("SystemLoad")
-        load = connected == false ? systemLoad.map(abs) : systemLoad.flatMap { $0 >= 0 ? $0 : nil }
+        load = systemLoad.flatMap { $0 >= 0 ? $0 : nil }
         var incoming = watts("SystemPowerIn").flatMap { $0 >= 0 ? $0 : nil }
         if incoming == nil, let mv = telemetry("SystemVoltageIn"), let ma = telemetry("SystemCurrentIn") {
             incoming = mv.doubleValue * Double(ma.int64Value) / 1_000_000
         }
-        input = connected == false ? 0 : incoming.flatMap { (0...500).contains($0) ? $0 : nil }
+        // Just after plugging in, SystemPowerIn reads a few milliwatts until the next
+        // refresh; show that as unknown rather than 0 W.
+        input = connected == false ? 0 : incoming.flatMap { (0.5...500).contains($0) ? $0 : nil }
+        // Prefer voltage × current measured at the cell; fall back to telemetry.
         let net: Double?
-        if let power = watts("BatteryPower") {
-            net = power
-        } else if let mv = values["Voltage"] as? NSNumber,
-            let ma = (values["InstantAmperage"] as? NSNumber) ?? (values["Amperage"] as? NSNumber)
+        if let mv = values["Voltage"] as? NSNumber,
+            let ma = (values["InstantAmperage"] as? NSNumber) ?? (values["Amperage"] as? NSNumber),
+            (1000...30000).contains(mv.doubleValue)
         {
             let power = mv.doubleValue * Double(ma.int32Value) / 1_000_000
             net = abs(power) < 500 ? power : nil
         } else {
-            net = nil
+            net = watts("BatteryPower")
         }
-        battery = connected == false ? net.map { -abs($0) } : net
+        battery = connected == false ? net.flatMap { $0 <= 0 ? $0 : nil } : net
+        updated = (values["UpdateTime"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
     }
 
     var status: String {

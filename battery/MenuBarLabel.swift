@@ -1,33 +1,13 @@
 import SwiftUI
 import AppKit
 
-enum MenuBarMode: String, CaseIterable {
-    case compact, input, battery
-
-    var title: String {
-        switch self {
-        case .compact: "双行"
-        case .input: "接口输入"
-        case .battery: "电池净功率"
-        }
-    }
-}
-
-/// Menu bar label. The compact mode stacks two lines like a network-speed meter;
-/// MenuBarExtra only shows a single line of text, so that mode is rendered to a template image.
+/// Menu bar label: two stacked lines like a network-speed meter. MenuBarExtra only
+/// shows a single line of text, so the view is rendered to a template image.
 struct MenuBarLabel: View {
     let reading: PowerReading
-    let mode: MenuBarMode
 
     var body: some View {
-        switch mode {
-        case .compact:
-            Image(nsImage: Self.render(CompactPowerView(reading: reading)))
-        case .input, .battery:
-            let useBattery = mode == .battery || reading.connected == false || reading.input == nil
-            Text(reading.format(useBattery ? reading.battery : reading.input))
-                .monospacedDigit()
-        }
+        Image(nsImage: Self.render(CompactPowerView(reading: reading)))
     }
 
     private static func render(_ view: some View) -> NSImage {

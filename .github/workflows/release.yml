@@ -21,7 +21,7 @@ jobs:
 
       - name: Logic tests
         run: |
-          xcrun swiftc -O battery/PowerReading.swift battery/PowerHistory.swift \
+          xcrun swiftc -O battery/PowerReading.swift battery/PowerHistory.swift battery/SMC.swift battery/AppPower.swift \
             Tests/PowerReadingTests.swift -o "$RUNNER_TEMP/power-tests"
           "$RUNNER_TEMP/power-tests"
 
@@ -35,13 +35,12 @@ jobs:
             MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             build
 
-      # Ad-hoc signed with the app's entitlements (sandbox). It is not notarized,
+      # Ad-hoc signed, not sandboxed (like macmon, to read SMC and per-process energy). It is not notarized,
       # so on first launch users right-click the app and choose Open.
       - name: Sign ad hoc and package
         run: |
           app="$RUNNER_TEMP/dd/Build/Products/Release/battery.app"
-          codesign --force --deep --options runtime \
-            --entitlements .github/battery.entitlements --sign - "$app"
+          codesign --force --deep --options runtime --sign - "$app"
           codesign --verify --verbose "$app"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/battery-${GITHUB_REF_NAME}.zip"
 
