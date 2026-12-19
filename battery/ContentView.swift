@@ -2,9 +2,9 @@ import SwiftUI
 import AppKit
 
 struct ContentView: View {
-    let reading: PowerReading
+    @ObservedObject var monitor: PowerMonitor
+    private var reading: PowerReading { monitor.reading }
     @Binding var mode: MenuBarMode
-    @Binding var interval: Double
 
     var body: some View {
         VStack(spacing: 14) {
@@ -20,6 +20,10 @@ struct ContentView: View {
                 ProgressView(value: Double(percent), total: 100)
                     .tint(percent <= 20 && reading.charging != true ? .red : .green)
             }
+            Label(monitor.history.estimateText(reading), systemImage: "clock")
+                .monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(reading.systemMinutes == nil ? "系统未提供时间时，按最近一分钟的功率估算。充电降速和负载变化会影响结果。" : "由 macOS 提供预计时间")
             VStack(spacing: 11) {
                 row("接口输入", "bolt.fill", reading.input, .orange)
                 row("系统用电", "desktopcomputer", reading.load, .blue)
@@ -27,6 +31,8 @@ struct ContentView: View {
             }
             .padding(12)
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            PowerChart(samples: monitor.history.samples)
+            Divider()
             Picker("菜单栏显示", selection: $mode) {
                 ForEach(MenuBarMode.allCases, id: \.self) { Text($0.title).tag($0) }
             }
@@ -39,7 +45,7 @@ struct ContentView: View {
             Divider()
             HStack {
                 Text("刷新间隔").foregroundStyle(.secondary)
-                Picker("刷新间隔", selection: $interval) {
+                Picker("刷新间隔", selection: $monitor.interval) {
                     ForEach(PowerMonitor.intervals, id: \.self) { Text("\(Int($0)) 秒").tag($0) }
                 }
                 .labelsHidden()
@@ -50,7 +56,7 @@ struct ContentView: View {
             }
         }
         .padding(16)
-        .frame(width: 284)
+        .frame(width: 340)
     }
 
     private func row(_ title: String, _ symbol: String, _ value: Double?, _ color: Color) -> some View {

@@ -8,6 +8,9 @@ struct PowerReading {
     let input: Double?
     let load: Double?
     let battery: Double?
+    let systemMinutes: Int?
+    let energyWh: Double?
+    let full: Bool
 
     static func read() -> Self {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
@@ -33,6 +36,25 @@ struct PowerReading {
             }
         } else {
             percent = nil
+        }
+        full = connected == true && ((values["FullyCharged"] as? Bool) ?? (percent == 100))
+        let data = values["BatteryData"] as? [String: Any]
+        let filling = charging == true && !full
+        let key = filling ? "AvgTimeToFull" : "AvgTimeToEmpty"
+        let times = [values[key], data?[key], values["TimeRemaining"]]
+        systemMinutes = filling || connected == false
+            ? times.compactMap { $0 as? Int }.first { (1...10080).contains($0) } : nil
+
+        // Raw charge is in mAh. The displayed CurrentCapacity may be a percentage.
+        func raw(_ name: String) -> Double? {
+            ((values[name] ?? data?[name]) as? NSNumber)?.doubleValue
+        }
+        if let current = raw("AppleRawCurrentCapacity"), let maximum = raw("AppleRawMaxCapacity"),
+           let voltage = raw("Voltage"), (1...50000).contains(maximum),
+           (0...maximum).contains(current), (1000...30000).contains(voltage) {
+            energyWh = (filling ? maximum - current : current) * voltage / 1_000_000
+        } else {
+            energyWh = nil
         }
         // Cast per key so one non-numeric entry can't drop the whole dictionary.
         let telemetryValues = values["PowerTelemetryData"] as? [String: Any]
@@ -65,14 +87,15 @@ struct PowerReading {
 
     var status: String {
         if connected == false { return "使用电池" }
+        if full { return "已充满" }
         if charging == true { return "正在充电" }
-        if connected == true { return percent == 100 ? "已充满" : "已接电源" }
+        if connected == true { return "已接电源" }
         return "暂无电源数据"
     }
 
     /// SF Symbol that tracks the charge level, with a bolt while charging.
     var batterySymbol: String {
-        if charging == true { return "battery.100.bolt" }
+        if charging == true && !full { return "battery.100.bolt" }
         guard let percent else { return "battery.75" }
         switch percent {
         case ..<13: return "battery.0"

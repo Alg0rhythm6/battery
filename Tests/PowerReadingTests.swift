@@ -1,4 +1,4 @@
-// swiftc battery/PowerReading.swift Tests/PowerReadingTests.swift -o /tmp/power-tests && /tmp/power-tests
+// swiftc battery/PowerReading.swift battery/PowerHistory.swift Tests/PowerReadingTests.swift -o /tmp/power-tests && /tmp/power-tests
 import Foundation
 
 @main
@@ -33,6 +33,34 @@ struct PowerReadingTests {
         precondition(PowerReading(["CurrentCapacity": Int.max, "MaxCapacity": Int.max]).percent == 100)
         precondition(PowerReading(["CurrentCapacity": 80, "MaxCapacity": 0]).percent == nil)
         precondition(PowerReading([:]).status == "暂无电源数据")
-        print("PowerReading tests passed")
+        var history = PowerHistory()
+        let start = Date(timeIntervalSince1970: 0)
+        let raw = ["AppleRawMaxCapacity": 6000, "AppleRawCurrentCapacity": 2000]
+        let draining = PowerReading(["ExternalConnected": false, "AvgTimeToEmpty": 65535,
+                                     "Voltage": 12000, "BatteryData": raw,
+                                     "PowerTelemetryData": ["BatteryPower": 6000]])
+        let filling = PowerReading(["ExternalConnected": true, "IsCharging": true,
+                                    "Voltage": 12000, "BatteryData": raw,
+                                    "PowerTelemetryData": ["BatteryPower": 24000]])
+        history.append(draining, interval: 10, at: start)
+        precondition(history.estimatedMinutes(draining) == nil)
+        history.append(draining, interval: 10, at: start.addingTimeInterval(10))
+        precondition(history.estimatedMinutes(draining) == 240)
+        history.append(filling, interval: 10, at: start.addingTimeInterval(20))
+        precondition(history.estimatedMinutes(filling) == nil)
+        history.append(filling, interval: 10, at: start.addingTimeInterval(30))
+        precondition(history.estimatedMinutes(filling) == 120)
+        let timed = PowerReading(["IsCharging": true, "AvgTimeToFull": 61, "TimeRemaining": 65])
+        precondition(history.estimatedMinutes(timed) == 61)
+        let full = PowerReading(["ExternalConnected": true, "FullyCharged": true, "IsCharging": true, "TimeRemaining": 20])
+        precondition(full.status == "已充满" && history.estimatedMinutes(full) == nil)
+        precondition(history.estimatedMinutes(PowerReading(["ExternalConnected": true, "IsCharging": false, "TimeRemaining": 30])) == nil)
+        history.append(filling, interval: 10, at: start.addingTimeInterval(300))
+        precondition(history.estimatedMinutes(filling) == nil)
+        history.append(filling, interval: 10, at: start.addingTimeInterval(4000))
+        precondition(history.samples.count == 1)
+        history.append(draining, interval: 10, at: start)
+        precondition(history.samples.count == 1)
+        print("PowerReading and PowerHistory tests passed")
     }
 }
