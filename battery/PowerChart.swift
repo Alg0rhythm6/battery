@@ -34,8 +34,9 @@ struct PowerChart: View {
                         grid.addLine(to: CGPoint(x: size.width, y: row))
                         context.stroke(grid, with: .color(.secondary.opacity(level == 0 ? 0.6 : 0.2)), lineWidth: 0.8)
                         if level != 0 || high == 0 || low == 0 || min(row, size.height - row) > 23 {
-                            context.draw(Text("\(Int(level)) W").font(.caption2).foregroundColor(.secondary),
-                                         at: CGPoint(x: 40, y: row), anchor: .trailing)
+                            context.draw(
+                                Text("\(Int(level)) W").font(.caption2).foregroundColor(.secondary),
+                                at: CGPoint(x: 40, y: row), anchor: .trailing)
                         }
                     }
                     var previous: (point: CGPoint, watts: Double)?
@@ -43,7 +44,10 @@ struct PowerChart: View {
                     var negative = Path()
                     var idle = Path()
                     for sample in visible {
-                        guard let watts = sample.watts else { previous = nil; continue }
+                        guard let watts = sample.watts else {
+                            previous = nil
+                            continue
+                        }
                         let point = CGPoint(x: 46 + width * sample.date.timeIntervalSince(start) / span, y: y(watts))
                         let from = sample.continuous ? previous : nil
                         let color: Color = watts > 0 ? .green : watts < 0 ? .orange : .secondary
@@ -59,10 +63,12 @@ struct PowerChart: View {
                                 idle.addLine(to: point)
                             }
                         } else {
-                            context.fill(Path(ellipseIn: CGRect(x: point.x - 2, y: point.y - 2, width: 4, height: 4)), with: .color(color))
+                            context.fill(
+                                Path(ellipseIn: CGRect(x: point.x - 2, y: point.y - 2, width: 4, height: 4)), with: .color(color))
                         }
                         if sample.date == end {
-                            context.fill(Path(ellipseIn: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6)), with: .color(color))
+                            context.fill(
+                                Path(ellipseIn: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6)), with: .color(color))
                         }
                         previous = (point, watts)
                     }

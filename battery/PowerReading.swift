@@ -42,7 +42,8 @@ struct PowerReading {
         let filling = charging == true && !full
         let key = filling ? "AvgTimeToFull" : "AvgTimeToEmpty"
         let times = [values[key], data?[key], values["TimeRemaining"]]
-        systemMinutes = filling || connected == false
+        systemMinutes =
+            filling || connected == false
             ? times.compactMap { $0 as? Int }.first { (1...10080).contains($0) } : nil
 
         // Raw charge is in mAh. The displayed CurrentCapacity may be a percentage.
@@ -50,8 +51,9 @@ struct PowerReading {
             ((values[name] ?? data?[name]) as? NSNumber)?.doubleValue
         }
         if let current = raw("AppleRawCurrentCapacity"), let maximum = raw("AppleRawMaxCapacity"),
-           let voltage = raw("Voltage"), (1...50000).contains(maximum),
-           (0...maximum).contains(current), (1000...30000).contains(voltage) {
+            let voltage = raw("Voltage"), (1...50000).contains(maximum),
+            (0...maximum).contains(current), (1000...30000).contains(voltage)
+        {
             energyWh = (filling ? maximum - current : current) * voltage / 1_000_000
         } else {
             energyWh = nil
@@ -76,7 +78,8 @@ struct PowerReading {
         if let power = watts("BatteryPower") {
             net = power
         } else if let mv = values["Voltage"] as? NSNumber,
-                  let ma = (values["InstantAmperage"] as? NSNumber) ?? (values["Amperage"] as? NSNumber) {
+            let ma = (values["InstantAmperage"] as? NSNumber) ?? (values["Amperage"] as? NSNumber)
+        {
             let power = mv.doubleValue * Double(ma.int32Value) / 1_000_000
             net = abs(power) < 500 ? power : nil
         } else {

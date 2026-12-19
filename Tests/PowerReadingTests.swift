@@ -36,12 +36,16 @@ struct PowerReadingTests {
         var history = PowerHistory()
         let start = Date(timeIntervalSince1970: 0)
         let raw = ["AppleRawMaxCapacity": 6000, "AppleRawCurrentCapacity": 2000]
-        let draining = PowerReading(["ExternalConnected": false, "AvgTimeToEmpty": 65535,
-                                     "Voltage": 12000, "BatteryData": raw,
-                                     "PowerTelemetryData": ["BatteryPower": 6000]])
-        let filling = PowerReading(["ExternalConnected": true, "IsCharging": true,
-                                    "Voltage": 12000, "BatteryData": raw,
-                                    "PowerTelemetryData": ["BatteryPower": 24000]])
+        let draining = PowerReading([
+            "ExternalConnected": false, "AvgTimeToEmpty": 65535,
+            "Voltage": 12000, "BatteryData": raw,
+            "PowerTelemetryData": ["BatteryPower": 6000]
+        ])
+        let filling = PowerReading([
+            "ExternalConnected": true, "IsCharging": true,
+            "Voltage": 12000, "BatteryData": raw,
+            "PowerTelemetryData": ["BatteryPower": 24000]
+        ])
         history.append(draining, interval: 10, at: start)
         precondition(history.estimatedMinutes(draining) == nil)
         history.append(draining, interval: 10, at: start.addingTimeInterval(10))
@@ -54,13 +58,25 @@ struct PowerReadingTests {
         precondition(history.estimatedMinutes(timed) == 61)
         let full = PowerReading(["ExternalConnected": true, "FullyCharged": true, "IsCharging": true, "TimeRemaining": 20])
         precondition(full.status == "已充满" && history.estimatedMinutes(full) == nil)
-        precondition(history.estimatedMinutes(PowerReading(["ExternalConnected": true, "IsCharging": false, "TimeRemaining": 30])) == nil)
+        precondition(
+            history.estimatedMinutes(PowerReading(["ExternalConnected": true, "IsCharging": false, "TimeRemaining": 30])) == nil)
         history.append(filling, interval: 10, at: start.addingTimeInterval(300))
         precondition(history.estimatedMinutes(filling) == nil)
         history.append(filling, interval: 10, at: start.addingTimeInterval(4000))
         precondition(history.samples.count == 1)
         history.append(draining, interval: 10, at: start)
         precondition(history.samples.count == 1)
+        // Switching from a 30 s to a 1 s interval keeps the next sample continuous.
+        var switching = PowerHistory()
+        switching.append(draining, interval: 30, at: start)
+        switching.append(draining, interval: 1, at: start.addingTimeInterval(20))
+        precondition(switching.samples.last?.continuous == true)
+        switching.append(draining, interval: 1, at: start.addingTimeInterval(30))
+        precondition(switching.samples.last?.continuous == false)
+        let fourHours = PowerReading(["ExternalConnected": false, "AvgTimeToEmpty": 240])
+        precondition(switching.estimateText(fourHours) == "预计可用 · 约 4 小时")
+        let longer = PowerReading(["ExternalConnected": false, "AvgTimeToEmpty": 125])
+        precondition(switching.estimateText(longer) == "预计可用 · 约 2 小时 5 分钟")
         print("PowerReading and PowerHistory tests passed")
     }
 }
