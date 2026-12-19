@@ -1,0 +1,93 @@
+import Foundation
+import IOKit
+
+struct PowerReading {
+    let connected: Bool?
+    let charging: Bool?
+    let percent: Int?
+    let input: Double?
+    let load: Double?
+    let battery: Double?
+
+    static func read() -> Self {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+        guard service != 0 else { return Self([:]) }
+        defer { IOObjectRelease(service) }
+        var properties: Unmanaged<CFMutableDictionary>?
+        guard IORegistryEntryCreateCFProperties(service, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS
+        else { return Self([:]) }
+        return Self(properties?.takeRetainedValue() as? [String: Any] ?? [:])
+    }
+
+    init(_ values: [String: Any]) {
+        connected = values["ExternalConnected"] as? Bool
+        // IsCharging can lag behind ExternalConnected during unplugging.
+        charging = connected == false ? false : values["IsCharging"] as? Bool
+        // Apple silicon reports CurrentCapacity as a percentage (MaxCapacity = 100);
+        // Intel Macs report both in mAh, so always scale by MaxCapacity.
+        if let current = values["CurrentCapacity"] as? Int, current >= 0 {
+            if let maximum = values["MaxCapacity"] as? Int {
+                percent = maximum > 0 ? Int(min(100, Double(current) * 100 / Double(maximum))) : nil
+            } else {
+                percent = current <= 100 ? current : nil
+            }
+        } else {
+            percent = nil
+        }
+        // Cast per key so one non-numeric entry can't drop the whole dictionary.
+        let telemetryValues = values["PowerTelemetryData"] as? [String: Any]
+        func telemetry(_ key: String) -> NSNumber? { telemetryValues?[key] as? NSNumber }
+        // IOKit can expose negative milliwatts and milliamps as unsigned integers.
+        func watts(_ key: String) -> Double? {
+            guard let number = telemetry(key), abs(Double(number.int64Value)) < 500_000 else { return nil }
+            return Double(number.int64Value) / 1000
+        }
+        // On battery power, some Macs report a negative load and positive discharge.
+        let systemLoad = watts("SystemLoad")
+        load = connected == false ? systemLoad.map(abs) : systemLoad.flatMap { $0 >= 0 ? $0 : nil }
+        var incoming = watts("SystemPowerIn").flatMap { $0 >= 0 ? $0 : nil }
+        if incoming == nil, let mv = telemetry("SystemVoltageIn"), let ma = telemetry("SystemCurrentIn") {
+            incoming = mv.doubleValue * Double(ma.int64Value) / 1_000_000
+        }
+        input = connected == false ? 0 : incoming.flatMap { (0...500).contains($0) ? $0 : nil }
+        let net: Double?
+        if let power = watts("BatteryPower") {
+            net = power
+        } else if let mv = values["Voltage"] as? NSNumber,
+                  let ma = (values["InstantAmperage"] as? NSNumber) ?? (values["Amperage"] as? NSNumber) {
+            let power = mv.doubleValue * Double(ma.int32Value) / 1_000_000
+            net = abs(power) < 500 ? power : nil
+        } else {
+            net = nil
+        }
+        battery = connected == false ? net.map { -abs($0) } : net
+    }
+
+    var status: String {
+        if connected == false { return "使用电池" }
+        if charging == true { return "正在充电" }
+        if connected == true { return percent == 100 ? "已充满" : "已接电源" }
+        return "暂无电源数据"
+    }
+
+    /// SF Symbol that tracks the charge level, with a bolt while charging.
+    var batterySymbol: String {
+        if charging == true { return "battery.100.bolt" }
+        guard let percent else { return "battery.75" }
+        switch percent {
+        case ..<13: return "battery.0"
+        case ..<38: return "battery.25"
+        case ..<63: return "battery.50"
+        case ..<88: return "battery.75"
+        default: return "battery.100"
+        }
+    }
+
+    func format(_ value: Double?) -> String { Self.format(value) }
+
+    static func format(_ value: Double?) -> String {
+        guard let value else { return "— W" }
+        let watts: Double = abs(value) < 0.05 ? 0.0 : value
+        return String(format: "%.1f W", watts)
+    }
+}
