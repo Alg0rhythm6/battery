@@ -3,8 +3,11 @@ import AppKit
 
 /// Menu bar label: two stacked lines like a network-speed meter. MenuBarExtra only
 /// shows a single line of text, so the view is rendered to a template image.
-struct MenuBarLabel: View {
+struct MenuBarLabel: View, Equatable {
     let reading: PowerReading
+
+    /// Equal when the label would look the same, so SwiftUI skips rendering a new image.
+    static func == (lhs: Self, rhs: Self) -> Bool { CompactPowerView.Shown(lhs.reading) == CompactPowerView.Shown(rhs.reading) }
 
     var body: some View {
         Image(nsImage: Self.render(CompactPowerView(reading: reading)))
@@ -23,6 +26,22 @@ struct MenuBarLabel: View {
 /// Two lines: power coming in (or system load when unplugged), then battery net power.
 struct CompactPowerView: View {
     let reading: PowerReading
+
+    /// Exactly what the label displays.
+    struct Shown: Equatable {
+        let topSymbol: String
+        let top: String
+        let batterySymbol: String
+        let battery: String
+
+        init(_ reading: PowerReading) {
+            let unplugged = reading.connected == false
+            topSymbol = unplugged ? "desktopcomputer" : "bolt.fill"
+            top = CompactPowerView.short(unplugged ? reading.load : reading.input)
+            batterySymbol = reading.batterySymbol
+            battery = CompactPowerView.short(reading.battery)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

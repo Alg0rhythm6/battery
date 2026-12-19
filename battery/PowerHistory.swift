@@ -11,8 +11,22 @@ struct PowerHistory {
     private(set) var smoothing = Smoothing()
     var calibration = DrainCalibration()
 
-    mutating func append(_ reading: PowerReading, interval: Double, at date: Date = Date()) {
-        let gap = samples.last.map { date.timeIntervalSince($0.date) } ?? 0
+    /// `elapsed` is the time since the previous reading on a monotonic clock. When given and
+    /// the wall clock jumped (set back or forward), the stored samples are shifted by the jump
+    /// so the chart and the estimate carry on instead of starting over.
+    mutating func append(_ reading: PowerReading, interval: Double, at date: Date = Date(), elapsed: Double? = nil) {
+        var gap = samples.last.map { date.timeIntervalSince($0.date) } ?? 0
+        var clockJumped = false
+        if let elapsed, let last = samples.last, elapsed > 0, gap <= 0 || abs(gap - elapsed) > 2 {
+            let shift = date.timeIntervalSince(last.date) - elapsed
+            samples = samples.map {
+                Sample(
+                    date: $0.date.addingTimeInterval(shift), watts: $0.watts, continuous: $0.continuous,
+                    interval: $0.interval)
+            }
+            gap = elapsed
+            clockJumped = true
+        }
         if gap <= 0 {
             samples.removeAll()
             smoothing = Smoothing()
@@ -27,7 +41,8 @@ struct PowerHistory {
         let continuous = gap > 0 && gap <= expected * 2
         samples.append(Sample(date: date, watts: reading.battery, continuous: continuous, interval: interval))
         smoothing.add(reading.battery, after: gap, continuous: continuous, realtime: reading.realtime)
-        calibration.add(reading, at: date, gap: gap, continuous: continuous)
+        // The calibration span is measured in wall-clock dates; after a jump, start it over.
+        calibration.add(reading, at: date, gap: gap, continuous: continuous && !clockJumped)
     }
 
     /// Apps that quit had been contributing `watts` to the 10-minute average. Rather than
@@ -51,8 +66,10 @@ struct PowerHistory {
         static let fastTimeConstant = 60.0
         static let shiftThreshold = 0.3
         static let shiftHold = 60.0
-        /// Seconds of fast following after `hurry()`.
+        /// After `hurry()`, measure at least this long and this many readings before
+        /// replacing the level, so a 30 s refresh interval still gets enough new data.
         static let hurryDuration = 60.0
+        static let hurrySamples = 5
 
         /// Direction of the current run: true while charging, false while discharging.
         private(set) var charging: Bool?
@@ -61,7 +78,9 @@ struct PowerHistory {
         private var slow = Average()
         private var fast = Average()
         private var shiftedFor = 0.0
-        private var hurryLeft = 0.0
+        private var hurrying = false
+        private var hurrySeconds = 0.0
+        private var hurryCount = 0
         private var sinceHurry = Average()
         private var last: Double?
         /// Whether this run is SMC data; switching source restarts, so the two never mix.
@@ -87,13 +106,16 @@ struct PowerHistory {
             // Noisy load (high relative spread) gets a longer memory, up to double.
             let spread = slow.relativeSpread ?? 0
             slow.add(mean, over: gap, timeConstant: Self.slowTimeConstant * (1 + min(spread, 1)))
-            if hurryLeft > 0 {
-                sinceHurry.addEvenly(mean, over: gap)
-                hurryLeft -= gap
-                if hurryLeft <= 0, let measured = sinceHurry.mean {
-                    // A minute of real readings since the apps quit replaces the old level.
+            if hurrying {
+                // The first reading after the quit still averages in the old level; skip it.
+                if hurryCount > 0 { sinceHurry.addEvenly(watts.magnitude, over: gap) }
+                hurrySeconds += gap
+                hurryCount += 1
+                if hurrySeconds >= Self.hurryDuration, hurryCount > Self.hurrySamples, let measured = sinceHurry.mean {
+                    // Real readings since the apps quit replace the old level.
                     slow.reset(to: measured)
                     fast.reset(to: measured)
+                    hurrying = false
                 }
             }
             fast.add(mean, over: gap, timeConstant: Self.fastTimeConstant)
@@ -115,8 +137,13 @@ struct PowerHistory {
         /// Measures the next minute on its own; after it, that plain average becomes the new
         /// level, so a change in load (an app quitting) shows up from real readings within a
         /// minute instead of creeping in over 10.
+        /// A measurement already running is left alone, so a stream of short-lived processes
+        /// exiting can't keep postponing it.
         mutating func hurry() {
-            hurryLeft = Self.hurryDuration
+            guard !hurrying else { return }
+            hurrying = true
+            hurrySeconds = 0
+            hurryCount = 0
             sinceHurry = Average()
         }
 
@@ -170,32 +197,50 @@ struct PowerHistory {
         private var anchorMah: Double?
         private var anchorVolts: Double?
         private var smcJoules = 0.0
+        /// The gauge's charge when valid discharge began; the span starts once it changes,
+        /// i.e. on a fresh gauge update (it otherwise lags up to 40 s).
+        private var waitingMah: Double?
+        /// The gauge's charge at the previous reading, to tell when it just refreshed.
+        private var lastMah: Double?
 
         mutating func add(_ reading: PowerReading, at date: Date, gap: Double, continuous: Bool) {
+            // Only continuous SMC discharge counts; anything else (charging, unplugging,
+            // gauge fallback, a gap) drops the span, so no anchor is ever taken from it.
             guard reading.connected == false, reading.realtime, continuous, let watts = reading.battery, watts < 0,
-                let mah = reading.chargeMah, let volts = reading.voltage
+                let mah = reading.chargeMah, reading.voltage != nil
             else {
-                restart(reading, at: date)
+                self = DrainCalibration(factor: factor)
                 return
             }
-            guard let anchorDate, let anchorMah, let anchorVolts else {
-                restart(reading, at: date)
+            guard let anchorDate, let anchorMah, let anchorVolts, let volts = reading.voltage else {
+                if let waitingMah, mah != waitingMah {
+                    anchor(reading, at: date)
+                } else if waitingMah == nil {
+                    waitingMah = mah
+                }
                 return
             }
             smcJoules += -watts * gap
+            // End the span only on a fresh gauge update too, so both ends are current.
+            let refreshed = mah != lastMah
+            lastMah = mah
+            guard refreshed else { return }
             let span = date.timeIntervalSince(anchorDate)
             let dropWh = (anchorMah - mah) / 1000 * (anchorVolts + volts) / 2
             guard span >= Self.minimumSpan, dropWh >= Self.minimumDropWh, smcJoules > 0 else { return }
             let ratio = min(max(dropWh * 3600 / smcJoules, 0.7), 1.5)
             factor = factor.map { $0 * 0.7 + ratio * 0.3 } ?? ratio
-            restart(reading, at: date)
+            // The drop just showed up, so this reading is a fresh gauge update: anchor here.
+            anchor(reading, at: date)
         }
 
-        private mutating func restart(_ reading: PowerReading, at date: Date) {
+        private mutating func anchor(_ reading: PowerReading, at date: Date) {
             anchorDate = date
             anchorMah = reading.chargeMah
             anchorVolts = reading.voltage
             smcJoules = 0
+            waitingMah = nil
+            lastMah = reading.chargeMah
         }
     }
 
@@ -286,8 +331,10 @@ struct PowerHistory {
         for sample in samples {
             let key = Int((sample.date.timeIntervalSinceReferenceDate / seconds).rounded(.down))
             // Never average charging with discharging: +10 W and −10 W would read as 0 W.
-            // Zero sits with either side.
-            let compatible = sample.watts.flatMap { w in bucket.last?.watts.map { $0 * w >= 0 } }
+            // Zero sits with either side, so compare against the bucket's first nonzero value
+            // (+10, 0, −10 must not share a slot).
+            let sign = bucket.lazy.compactMap(\.watts).first { $0 != 0 } ?? 0
+            let compatible = sample.watts.flatMap { w in bucket.last?.watts.map { _ in sign * w >= 0 } }
             let joins = key == slot && sample.continuous && compatible == true
             if !joins { flush() }
             bucket.append(sample)

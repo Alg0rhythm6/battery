@@ -46,13 +46,17 @@ nonisolated final class AppPowerSampler: @unchecked Sendable {
     private var smoothed: [String: Double] = [:]
     /// Long exponential average per app, starting from zero (not bias-corrected).
     private var long: [String: Double] = [:]
-    private var lastSample: Date?
+    private var lastSample: ContinuousClock.Instant?
 
-    /// Returns apps sorted by power, highest first. The first call only sets the baseline.
-    func sample(at now: Date = Date()) -> [AppUsage] {
+    /// Returns apps sorted by power, highest first: empty on the first call, which only
+    /// sets the baseline, and nil when the process list couldn't be read.
+    /// Elapsed time is measured on a monotonic clock, so a clock change can't break it.
+    func sample(at now: ContinuousClock.Instant = .now) -> [AppUsage]? {
+        let pids = Self.allPIDs()
+        guard !pids.isEmpty else { return nil }
         var current: [pid_t: Process] = [:]
         var joules: [String: Double] = [:]
-        for pid in Self.allPIDs() {
+        for pid in pids {
             guard let usage = Self.usage(pid) else { continue }
             let previous = processes[pid]
             // A reused pid has a different start time; treat it as a new process.
@@ -63,9 +67,13 @@ nonisolated final class AppPowerSampler: @unchecked Sendable {
                 joules[group, default: 0] += Double(usage.energy - known.energy) / 1e9
             }
         }
+        // Every read failed (not "every app quit"): keep the previous state and report no data.
+        guard !current.isEmpty else { return nil }
         processes = current
         defer { lastSample = now }
-        guard let lastSample, case let elapsed = now.timeIntervalSince(lastSample), elapsed > 0 else { return [] }
+        guard let lastSample else { return [] }
+        let elapsed = Double((now - lastSample).components.seconds) + Double((now - lastSample).components.attoseconds) / 1e18
+        guard elapsed > 0 else { return [] }
 
         let keep = exp(-elapsed / Self.timeConstant)
         let keepLong = exp(-elapsed / Self.longTimeConstant)

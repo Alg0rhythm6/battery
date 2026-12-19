@@ -2,8 +2,10 @@ import SwiftUI
 import AppKit
 
 struct ContentView: View {
-    @ObservedObject var monitor: PowerMonitor
-    private var reading: PowerReading { monitor.reading }
+    /// Not observed: only used to report whether the panel is visible.
+    let monitor: PowerMonitor
+    @ObservedObject var panel: PanelState
+    private var reading: PowerReading { panel.reading }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -19,7 +21,7 @@ struct ContentView: View {
                 ProgressView(value: Double(percent), total: 100)
                     .tint(percent <= 20 && reading.charging != true ? .red : .green)
             }
-            Label(monitor.history.estimateText(reading), systemImage: "clock")
+            Label(panel.history.estimateText(reading), systemImage: "clock")
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help(
@@ -40,16 +42,17 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, -6)
             }
-            AppPowerList(apps: monitor.apps, systemWatts: reading.realtime ? reading.load : nil)
-            PowerChart(samples: monitor.history.samples)
+            AppPowerList(apps: panel.apps, unavailable: panel.appsUnavailable, systemWatts: reading.realtime ? reading.load : nil)
+            PowerChart(samples: panel.history.samples)
             Divider()
             HStack {
-                Text("刷新间隔").foregroundStyle(.secondary)
-                Picker("刷新间隔", selection: $monitor.interval) {
-                    ForEach(PowerMonitor.intervals, id: \.self) { Text("\(Int($0)) 秒").tag($0) }
+                Text("刷新").foregroundStyle(.secondary)
+                // Segments instead of a pop-up menu: no extra menu window (and none of the
+                // makeKeyWindow warnings it logs), and one click to change.
+                SegmentedPicker(selection: $panel.interval, options: PowerMonitor.intervals, segmentWidth: 36) {
+                    "\(Int($0))秒"
                 }
-                .labelsHidden()
-                .fixedSize()
+                .help("面板打开时的刷新间隔。面板关着时，菜单栏至少每 5 秒、应用耗电至少每 30 秒更新一次；功率读数始终至少每 2 秒一次，预计时间不受影响。")
                 Spacer()
                 Button("退出") { NSApplication.shared.terminate(nil) }
                     .keyboardShortcut("q")
@@ -57,6 +60,9 @@ struct ContentView: View {
         }
         .padding(16)
         .frame(width: 340)
+        // MenuBarExtra keeps this view alive while the panel is closed, so onAppear can't
+        // tell; the window's occlusion state says whether it is actually on screen.
+        .background(WindowVisibility { monitor.panelOpen = $0 })
     }
 
     /// Where the power figures come from: live SMC readings, or the slower battery gauge.
@@ -80,16 +86,18 @@ struct ContentView: View {
 /// The apps drawing the most power right now, plus what the rest of the system uses.
 struct AppPowerList: View {
     let apps: [AppUsage]
+    /// The process list can't be read right now; don't present the old list as current.
+    var unavailable = false
     /// Total system power from the SMC, when available.
     let systemWatts: Double?
     static let limit = 5
 
     var body: some View {
-        let top = Array(apps.prefix(Self.limit))
+        let top = unavailable ? [] : Array(apps.prefix(Self.limit))
         VStack(alignment: .leading, spacing: 7) {
             Text("耗电最多的应用").font(.caption).foregroundStyle(.secondary)
             if top.isEmpty {
-                Text("正在统计…").font(.callout).foregroundStyle(.secondary)
+                Text(unavailable ? "暂时无法获取应用功耗" : "正在统计…").font(.callout).foregroundStyle(.secondary)
             }
             ForEach(top) { app in
                 HStack(spacing: 8) {
@@ -119,5 +127,43 @@ struct AppPowerList: View {
         }
         .font(.callout)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Reports whether the hosting window is visible on screen, and every change after.
+struct WindowVisibility: NSViewRepresentable {
+    let onChange: (Bool) -> Void
+
+    func makeNSView(context: Context) -> Tracker { Tracker(onChange: onChange) }
+    func updateNSView(_ view: Tracker, context: Context) {}
+
+    final class Tracker: NSView {
+        private let onChange: (Bool) -> Void
+        private var observer: NSObjectProtocol?
+
+        init(onChange: @escaping (Bool) -> Void) {
+            self.onChange = onChange
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard let window else {
+                onChange(false)
+                return
+            }
+            observer = NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.report() }
+            }
+            report()
+        }
+
+        private func report() { onChange(window?.occlusionState.contains(.visible) == true) }
     }
 }

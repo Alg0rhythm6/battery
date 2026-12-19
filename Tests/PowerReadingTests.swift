@@ -1,4 +1,4 @@
-// swiftc battery/PowerReading.swift battery/PowerHistory.swift battery/SMC.swift battery/AppPower.swift Tests/PowerReadingTests.swift -o /tmp/power-tests && /tmp/power-tests
+// swiftc battery/PowerReading.swift battery/PowerHistory.swift battery/SMC.swift battery/AppPower.swift battery/Cadence.swift Tests/PowerReadingTests.swift -o /tmp/power-tests && /tmp/power-tests
 import Foundation
 
 @main
@@ -244,6 +244,117 @@ struct PowerReadingTests {
         ]
         let flipped = PowerHistory.bucketed(flip, seconds: 4)
         precondition(flipped.map(\.watts) == [10, -10])
+        // Second review.
+        // A. Charging before unplugging, and a gauge that lags: the span starts on battery, at a
+        //    fresh gauge update, so a true 10 W drain calibrates to 1.0 (was about 0.9).
+        var chargedFirst = PowerHistory()
+        func gauge(_ mah: Double, connected: Bool) -> PowerReading {
+            var r = PowerReading([
+                "ExternalConnected": connected, "IsCharging": connected, "Voltage": 12000,
+                "BatteryData": ["AppleRawMaxCapacity": 6000, "AppleRawCurrentCapacity": mah]
+            ])
+            r.applyRealtime(systemPower: 10, adapterPower: connected ? 40 : 0)
+            return r
+        }
+        for second in stride(from: 0.0, through: 300, by: 5) {
+            chargedFirst.append(gauge(2900 + second / 12, connected: true), interval: 5, at: start.addingTimeInterval(second))
+        }
+        // Unplugged at 300 s; the gauge refreshes only every 40 s, from 330 s on.
+        for second in stride(from: 305.0, through: 1500, by: 5) {
+            let refreshed = second < 330 ? 300 : 330 + ((second - 330) / 40).rounded(.down) * 40
+            let mah = 2925 - max(0, refreshed - 300) * 10 / 12 / 3.6
+            chargedFirst.append(gauge(mah, connected: false), interval: 5, at: start.addingTimeInterval(second))
+        }
+        precondition(abs(chargedFirst.calibration.factor! - 1) < 0.03, "calibration \(chargedFirst.calibration.factor!)")
+        // B. Review scenario at a 30 s display interval: power is still sampled every 5 s, so
+        //    90 s after a heavy app quits (6 W → 3 W, 24 Wh left) the estimate is about 8 h.
+        var slowUI = PowerHistory()
+        for second in stride(from: 0, through: 600, by: 5) {
+            slowUI.append(at(6), interval: 5, at: start.addingTimeInterval(Double(second)))
+        }
+        slowUI.appsQuit(watts: 3)
+        for second in stride(from: 605, through: 690, by: 5) {
+            slowUI.append(at(3), interval: 5, at: start.addingTimeInterval(Double(second)))
+        }
+        let slowUIMinutes = slowUI.estimatedMinutes(at(3))!
+        precondition((460...480).contains(slowUIMinutes), "30 s display interval \(slowUIMinutes)")
+        // C. Short-lived processes exiting every second don't keep postponing the reset.
+        var churn = PowerHistory()
+        for second in 0...600 { churn.append(at(6), interval: 1, at: start.addingTimeInterval(Double(second))) }
+        for second in 601...690 {
+            churn.appsQuit(watts: 3)
+            churn.append(at(3), interval: 1, at: start.addingTimeInterval(Double(second)))
+        }
+        precondition(abs(churn.smoothing.watts! - 3) < 0.3, "churn \(churn.smoothing.watts!)")
+        // D. A 0 W reading between charging and discharging doesn't bridge them into one slot.
+        let bridged = PowerHistory.bucketed(
+            [10, 0, -10].enumerated().map {
+                PowerHistory.Sample(
+                    date: Date(timeIntervalSinceReferenceDate: Double($0.offset)), watts: $0.element,
+                    continuous: $0.offset > 0, interval: 1)
+            }, seconds: 4)
+        precondition(bridged.compactMap(\.watts).allSatisfy { $0 != 0 } || bridged.count == 3, "bridged \(bridged.map(\.watts))")
+        precondition(!bridged.contains { $0.watts == 0 && bridged.count == 1 })
+        // Third review: a 5 s period on 2 s ticks averages 5 s (not 4 s), and late ticks
+        // or a far-behind restart don't drift.
+        var cadence = Cadence()
+        let origin = ContinuousClock.now
+        var updates = 0
+        for tick in stride(from: 0, through: 3600, by: 2) {
+            if cadence.isDue(at: origin + .seconds(tick), every: .seconds(5)) { updates += 1 }
+        }
+        precondition(updates == 721, "5 s cadence on 2 s ticks: \(updates) per hour")
+        var jittery = Cadence()
+        var jitterUpdates = 0
+        for tick in stride(from: 0, through: 3600, by: 2) {
+            // Ticks run up to 15 % late, as the timer's tolerance allows.
+            let late = Double(tick % 7) * 0.04
+            if jittery.isDue(at: origin + .seconds(Double(tick) + late), every: .seconds(5)) { jitterUpdates += 1 }
+        }
+        precondition((715...725).contains(jitterUpdates), "jittery cadence \(jitterUpdates)")
+        var waking = Cadence()
+        _ = waking.isDue(at: origin, every: .seconds(5))
+        precondition(waking.isDue(at: origin + .seconds(3600), every: .seconds(5)))
+        precondition(!waking.isDue(at: origin + .seconds(3602), every: .seconds(5)))
+        // Fourth review: setting the clock back a minute keeps the chart and the estimate.
+        var setBack = PowerHistory()
+        for second in 0...120 { setBack.append(at(6), interval: 1, at: start.addingTimeInterval(Double(second)), elapsed: 1) }
+        let before = setBack.samples.count
+        setBack.append(at(6), interval: 1, at: start.addingTimeInterval(61), elapsed: 1)
+        precondition(setBack.samples.count == before + 1 && setBack.samples.last!.continuous)
+        precondition(zip(setBack.samples, setBack.samples.dropFirst()).allSatisfy { $0.date < $1.date })
+        precondition(setBack.estimatedMinutes(at(6)) == 240)
+        // Fifth review.
+        // An out-of-range instant current falls back to the averaged one, then to telemetry.
+        let badInstant = PowerReading([
+            "ExternalConnected": false, "Voltage": 12000, "InstantAmperage": -50000, "Amperage": -500,
+            "PowerTelemetryData": ["BatteryPower": -6000]
+        ])
+        precondition(badInstant.battery == -6, "bad instant current \(String(describing: badInstant.battery))")
+        let badCurrents = PowerReading([
+            "ExternalConnected": false, "Voltage": 12000, "InstantAmperage": -50000, "Amperage": -60000,
+            "PowerTelemetryData": ["BatteryPower": -7000]
+        ])
+        precondition(badCurrents.battery == -7)
+        // A bogus SystemPowerIn falls back to input voltage × current.
+        let badInput = PowerReading([
+            "ExternalConnected": true,
+            "PowerTelemetryData": ["SystemPowerIn": 900_000, "SystemVoltageIn": 20000, "SystemCurrentIn": 3000]
+        ])
+        precondition(badInput.input == 60)
+        // Setting the clock back 1–2 s keeps the history too.
+        for back in [1.0, 2.0] {
+            var nudged = PowerHistory()
+            for second in 0...60 { nudged.append(at(6), interval: 1, at: start.addingTimeInterval(Double(second)), elapsed: 1) }
+            nudged.append(at(6), interval: 1, at: start.addingTimeInterval(60 + 1 - back - 1), elapsed: 1)
+            precondition(nudged.samples.count == 62 && nudged.estimatedMinutes(at(6)) == 240, "clock back \(back) s")
+        }
+        // Closing the panel: the next run waits the full new period.
+        var closing = Cadence()
+        _ = closing.isDue(at: origin, every: .seconds(2))
+        closing.schedule(from: origin + .seconds(8), after: .seconds(30))
+        precondition(!closing.isDue(at: origin + .seconds(10), every: .seconds(30)))
+        precondition(closing.isDue(at: origin + .seconds(38), every: .seconds(30)))
         print("PowerReading and PowerHistory tests passed")
     }
 }

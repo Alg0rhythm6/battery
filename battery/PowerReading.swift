@@ -111,24 +111,27 @@ struct PowerReading {
         // so treat them as unknown instead of flipping their sign.
         let systemLoad = watts("SystemLoad")
         load = systemLoad.flatMap { $0 >= 0 ? $0 : nil }
-        var incoming = watts("SystemPowerIn").flatMap { $0 >= 0 ? $0 : nil }
-        if incoming == nil, let mv = telemetry("SystemVoltageIn"), let ma = telemetry("SystemCurrentIn") {
-            incoming = mv.doubleValue * Double(ma.int64Value) / 1_000_000
+        // Each source is checked on its own and the next one tried if it is missing or out
+        // of range. Just after plugging in, SystemPowerIn reads a few milliwatts until the
+        // next refresh; below 0.5 W counts as unknown rather than 0 W.
+        func plausibleInput(_ value: Double?) -> Double? { value.flatMap { (0.5...500).contains($0) ? $0 : nil } }
+        let measuredInput = telemetry("SystemVoltageIn").flatMap { mv in
+            telemetry("SystemCurrentIn").map { mv.doubleValue * Double($0.int64Value) / 1_000_000 }
         }
-        // Just after plugging in, SystemPowerIn reads a few milliwatts until the next
-        // refresh; show that as unknown rather than 0 W.
-        input = connected == false ? 0 : incoming.flatMap { (0.5...500).contains($0) ? $0 : nil }
-        // Prefer voltage × current measured at the cell; fall back to telemetry.
-        let net: Double?
-        if let mv = values["Voltage"] as? NSNumber,
-            let ma = (values["InstantAmperage"] as? NSNumber) ?? (values["Amperage"] as? NSNumber),
-            (1000...30000).contains(mv.doubleValue)
-        {
-            let power = mv.doubleValue * Double(ma.int32Value) / 1_000_000
-            net = abs(power) < 500 ? power : nil
-        } else {
-            net = watts("BatteryPower")
+        input = connected == false ? 0 : plausibleInput(watts("SystemPowerIn")) ?? plausibleInput(measuredInput)
+        // Prefer voltage × current measured at the cell (instant, then averaged current),
+        // then the telemetry figure.
+        func plausibleNet(_ value: Double?) -> Double? { value.flatMap { abs($0) < 500 ? $0 : nil } }
+        let cellVolts = (values["Voltage"] as? NSNumber).flatMap {
+            (1000...30000).contains($0.doubleValue) ? $0.doubleValue : nil
         }
+        func cellPower(_ key: String) -> Double? {
+            guard let mv = cellVolts, let ma = values[key] as? NSNumber else { return nil }
+            return mv * Double(ma.int32Value) / 1_000_000
+        }
+        let net =
+            plausibleNet(cellPower("InstantAmperage")) ?? plausibleNet(cellPower("Amperage"))
+            ?? plausibleNet(watts("BatteryPower"))
         battery = connected == false ? net.flatMap { $0 <= 0 ? $0 : nil } : net
         updated = (values["UpdateTime"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
     }

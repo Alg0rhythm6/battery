@@ -14,7 +14,7 @@ struct PowerChart: View {
                 Label("充电", systemImage: "circle.fill").foregroundStyle(.green)
                 Label("放电", systemImage: "circle.fill").foregroundStyle(.orange)
                 Spacer()
-                RangePicker(selection: $minutes, options: Self.ranges)
+                SegmentedPicker(selection: $minutes, options: Self.ranges) { "\($0) 分" }
             }
             .font(.callout)
             // Always reserve the chart's space so the panel never changes height.
@@ -123,7 +123,16 @@ struct PowerChart: View {
 
         // Average into fixed time slots (about 2 px wide). Slots are aligned to the
         // clock, not the screen, so points already drawn don't reshape as the window slides.
-        for sample in PowerHistory.bucketed(visible, seconds: span * 2 / max(width, 1)) {
+        // The last slot is still filling; end the line on the actual latest reading so the
+        // dot matches the numbers above (a 60-minute slot spans almost 30 s).
+        var points = PowerHistory.bucketed(visible, seconds: span * 2 / max(width, 1))
+        if let latest = visible.last, let tail = points.last, latest.date > tail.date {
+            points.append(
+                PowerHistory.Sample(
+                    date: latest.date, watts: latest.watts, continuous: tail.watts != nil && latest.continuous,
+                    interval: latest.interval))
+        }
+        for sample in points {
             guard let watts = sample.watts else {
                 endRun()
                 previous = nil
@@ -168,12 +177,13 @@ struct PowerChart: View {
     }
 }
 
-/// Segmented control with equal, fixed-width segments, so switching ranges
-/// never resizes the highlight the way the native control does with "5" vs "15".
-struct RangePicker: View {
-    @Binding var selection: Int
-    let options: [Int]
-    private let segmentWidth: CGFloat = 50
+/// Segmented control with equal, fixed-width segments, so switching never resizes the
+/// highlight the way the native control does with "5" vs "15".
+struct SegmentedPicker<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [Value]
+    var segmentWidth: CGFloat = 50
+    let label: (Value) -> String
 
     var body: some View {
         HStack(spacing: 2) {
@@ -182,7 +192,7 @@ struct RangePicker: View {
                 Button {
                     selection = option
                 } label: {
-                    Text("\(option) 分")
+                    Text(label(option))
                         .monospacedDigit()
                         .frame(width: segmentWidth, height: 22)
                         .foregroundStyle(selected ? Color.white : Color.primary)

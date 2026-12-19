@@ -23,11 +23,7 @@ final class SMC {
 
     private init() { open() }
 
-    deinit {
-        if connection != 0 { IOServiceClose(connection) }
-    }
-
-    var isAvailable: Bool { connection != 0 }
+    deinit { close() }
 
     private func open() {
         lastAttempt = Date()
@@ -77,7 +73,19 @@ final class SMC {
         var size = MemoryLayout<Param>.size
         let result = IOConnectCallStructMethod(
             connection, Command.handleEvent, &input, MemoryLayout<Param>.size, &output, &size)
-        return result == KERN_SUCCESS && output.result == 0 ? output : nil
+        if result != KERN_SUCCESS {
+            // The call itself failed (not just a missing key): the connection may be dead,
+            // e.g. after sleep. Drop it so `ensureOpen` reconnects on the next retry.
+            close()
+            return nil
+        }
+        return output.result == 0 ? output : nil
+    }
+
+    private func close() {
+        if connection != 0 { IOServiceClose(connection) }
+        connection = 0
+        infoCache.removeAll()
     }
 
     static func fourCC(_ text: String) -> UInt32 {
