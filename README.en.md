@@ -120,7 +120,7 @@ xcrun swift-format lint --strict --recursive battery Tests tools
 
 ## CI/CD
 
-Two GitHub Actions workflows, both on `macos-latest` with the latest stable Xcode:
+Two GitHub Actions workflows, both on `macos-latest` with the newest Xcode on the runner (betas included). Building the app needs Xcode 27; until the runner has it, CI runs lint and tests only and skips the build with a warning, and the release workflow fails.
 
 | Workflow | Runs on | Does |
 |---|---|---|

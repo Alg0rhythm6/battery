@@ -15,9 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The newest installed Xcode, betas included: the project needs Xcode 27.
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: latest
+
+      - name: Check for Xcode 27
+        run: |
+          ls -d /Applications/Xcode*.app
+          major=$(xcodebuild -version | awk 'NR==1 { split($2, v, "."); print v[1] }')
+          if [ "$major" -lt 27 ]; then
+            echo "::error::Runner has Xcode $major; building the app needs Xcode 27 (project.xcproj). Build locally and attach the zip by hand, or retry once GitHub's runner image has Xcode 27."
+            exit 1
+          fi
 
       - name: Logic tests
         run: |

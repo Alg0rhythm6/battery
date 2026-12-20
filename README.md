@@ -169,7 +169,7 @@ experiments/                    # 选模型用的模拟实验（Python，在 Col
 
 ## CI/CD
 
-两个 GitHub Actions 工作流，都在 `macos-latest` 上用最新稳定版 Xcode 运行：
+两个 GitHub Actions 工作流，都在 `macos-latest` 上运行，使用 runner 上最新的 Xcode（包括 beta 版）。构建 app 需要 Xcode 27；runner 还没有 Xcode 27 时，CI 只做格式检查和测试，跳过构建并给出警告，发布工作流则直接失败。
 
 | 工作流 | 什么时候运行 | 做什么 |
 |---|---|---|
