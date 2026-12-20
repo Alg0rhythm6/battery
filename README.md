@@ -108,7 +108,7 @@ SMC 通过 IOKit 的 `AppleSMC` 用户客户端读取，写法和 macmon 一样�
 4. 每 120 个标签训练 10 批，每批 32 个样本（16 个新样本、16 个回放），使用 Huber 损失和 Adam。每次采样最多训练一批。EWMA 统计量、网络、优化器和评分存在 `~/Library/Application Support/io.github.alg0rhythm6.battery/model.json`，待训练样本和最多 4096 条回放存在同目录的 `training.bin`，重启不会丢失。两者在后台按顺序成对保存，并用模型编号和保存序号配对，崩溃或写入失败时不会错配、也不会重复训练。其他 app 退出时，30 分钟以内的平均从新水平重新开始，更长的平均按功耗下降比例降低，但不低于退出后实测的功耗。旧版模型会重新学习。
 5. **放电日志**：同一目录的 `discharge-log.csv`（超过 50 MB 时保留较新的一半）记录三类行：`row` 是每 30 秒的实测时长、能量、功耗、电量、温度、校准系数、EWMA、残差、权重；`check` 是每条结算的预测及其实测平均功耗、实测时长、训练目标和实测占比，足以精确重放评分；`end` 是每次结算的方式。每行带模型编号、模型版本、放电编号和片段编号，参与评分的数值保留 6 位小数。数据只保存在本机。
 
-[Stage 2 模拟脚本](experiments/stage2_standalone.py) 以到 5% 的剩余时间评估模型。模拟使用已知电池容量推算功耗，真机使用实测功耗并单独校准。模拟误差不能直接代表面板精度。
+选模型用的模拟实验以到 5% 的剩余时间评估模型。模拟使用已知电池容量推算功耗，真机使用实测功耗并单独校准。模拟误差不能直接代表面板精度。
 
 电池老化已经包含在电量计的当前容量里，校准系数也会慢慢跟着变，所以没有把健康度当作模型的输入。
 
@@ -143,7 +143,7 @@ xcrun swiftc -O battery/PowerReading.swift battery/PowerHistory.swift battery/SM
 ```
 
 ```bash
-xcrun swift-format lint --strict --recursive battery Tests tools
+xcrun swift-format lint --strict --recursive battery Tests
 ```
 
 ## 项目结构
@@ -162,8 +162,6 @@ battery/
 ├── PowerChart.swift     # 功率曲线、分段选择控件
 └── MenuBarLabel.swift   # 菜单栏双行标签
 Tests/PowerReadingTests.swift   # 逻辑测试（读数解析、估算、校准、调度）
-tools/make_icon.swift           # 生成 app 图标
-experiments/                    # 选模型用的模拟实验（Python，在 Colab 上跑）和结果
 .github/workflows/              # CI（格式检查、测试、构建）和打 tag 自动发布
 ```
 

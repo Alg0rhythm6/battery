@@ -11,3 +11,7 @@ xcuserdata/
 
 # macOS
 .DS_Store
+
+# Local only: model experiments and the icon generator
+experiments/
+tools/

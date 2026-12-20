@@ -92,7 +92,7 @@ It lives in the menu bar only: no Dock icon, no main window.
 
 The target is the mean power from each prediction until 5%, and no discharge has to reach any level to supply it. Predictions are settled at 5%, plug-in, sleep, a sampling gap or app quit (at least 15 minutes measured after the prediction, except at 5%), and each ending is counted separately. Only plug-in or 5% ends a discharge; sleep and gaps do not start a new one, unless the first reading after sleep, a gap or a restart is more than 3 points higher than last seen (charged while asleep or quit). The **training target** completes the measured part to 5% with the EWMA at that point, scaled by the drain calibration, and each example is weighted in the loss by its measured share (measured time over time to 5%). The **score** that enables the correction uses measured power only, weighted by the same share and summed as "measured checks". Correction requires 120 measured checks across at least two discharges and an estimated 5% reduction in mean squared log error; weight is capped at 0.5 before 720 measured checks. Every 120 labels trigger ten batches of 32 examples (16 new, 16 replay) using Adam and Huber loss, at most one batch per sampling tick. EWMA statistics, weights, optimizer and scores persist in `~/Library/Application Support/io.github.alg0rhythm6.battery/model.json`; waiting labels and up to 4,096 replay examples in `training.bin` next to it, so restarts lose nothing. The two are saved in order on a background queue and paired by model id and save number, so a crash or failed write never mismatches them or trains twice. When other apps quit, averages up to 30 minutes restart at the new level and longer ones drop by the same ratio, but never below the power measured after the quit. A local `discharge-log.csv` in the same folder (trimmed to the newer half past 50 MB) has `row` lines (each 30-second row with its measured seconds and energy, calibration, EWMA, residual and weight), `check` lines (each settled prediction with the measured mean power, measured time, training target and measured share, enough to replay the score exactly) and `end` lines (each settlement and its ending), all tagged with model id, model version, discharge and stretch numbers, with six decimals on every value the score uses. Older models start over.
 
-The [Stage 2 simulation](experiments/stage2_standalone.py) measures time to 5% and derives power from known capacity. The app uses measured power with separate calibration and displays time based on all remaining energy. Simulation errors do not establish real-world accuracy.
+The simulation used to pick the model measures time to 5% and derives power from known capacity. The app uses measured power with separate calibration and displays time based on all remaining energy. Simulation errors do not establish real-world accuracy.
 
 **Per-app power** works like macmon: each process's cumulative energy counter (`proc_pid_rusage`, `ri_energy_nj`) is read and differenced over time. Only the current user's processes can be read, and the counter mostly reflects CPU energy, so the rest (display, rest of the chip, system processes) is shown as one extra row.
 
@@ -115,7 +115,7 @@ xcrun swiftc -O battery/PowerReading.swift battery/PowerHistory.swift battery/SM
 ```
 
 ```bash
-xcrun swift-format lint --strict --recursive battery Tests tools
+xcrun swift-format lint --strict --recursive battery Tests
 ```
 
 ## CI/CD

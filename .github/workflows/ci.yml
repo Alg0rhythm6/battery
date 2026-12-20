@@ -41,7 +41,7 @@ jobs:
           xcrun swift-format --version
 
       - name: Lint (swift-format)
-        run: xcrun swift-format lint --strict --recursive battery Tests tools
+        run: xcrun swift-format lint --strict --recursive battery Tests
 
       - name: Logic tests
         run: |
