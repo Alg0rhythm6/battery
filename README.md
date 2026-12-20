@@ -178,17 +178,31 @@ Tests/PowerReadingTests.swift   # 逻辑测试（读数解析、估算、校准�
 
 ### 发布新版本
 
-确认 `main` 上的 CI 通过后，推送一个 tag：
+GitHub 的 runner 还没有 Xcode 27，自动发布暂时用不了，现在在本机发布（需要 Xcode 27 和已登录的 [`gh`](https://cli.github.com)）。把下面的 `1.0.0` 换成新版本号。
+
+1. 构建 Release 版，并做 ad-hoc 签名：
 
 ```bash
-git tag v1.0.0
+xcodebuild -scheme battery -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=1.0.0 build
 ```
 
 ```bash
-git push origin v1.0.0
+codesign --force --deep --options runtime --sign - build/Build/Products/Release/battery.app
 ```
 
-几分钟后 Releases 页面会出现 `v1.0.0`，附带 `battery-v1.0.0.zip`。版本号取自 tag（去掉开头的 `v`），构建号是 Actions 的运行序号。发布包没有经过 Apple 公证，所以用户第一次打开时需要按「安装」一节的方法放行。
+2. 打包：
+
+```bash
+ditto -c -k --keepParent build/Build/Products/Release/battery.app battery-v1.0.0.zip
+```
+
+3. 打 tag 并创建 Release，上传压缩包：
+
+```bash
+gh release create v1.0.0 battery-v1.0.0.zip --title v1.0.0 --generate-notes
+```
+
+`build/` 和 `*.zip` 已在 `.gitignore` 里，不会被提交。等 runner 装上 Xcode 27 后，只要推送 `v1.0.0` 这样的 tag，[`release.yml`](.github/workflows/release.yml) 就会自动完成上面三步。发布包没有经过 Apple 公证，用户第一次打开时需要按「安装」一节的方法放行。
 
 ## 致谢
 

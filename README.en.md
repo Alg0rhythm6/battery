@@ -131,17 +131,31 @@ Run the same checks locally before opening a pull request (see Build from source
 
 ### Releasing
 
-Once CI passes on `main`, push a tag:
+GitHub's runners don't have Xcode 27 yet, so for now releases are made locally (Xcode 27 and a signed-in [`gh`](https://cli.github.com)). Replace `1.0.0` with the new version.
+
+1. Build Release and sign ad hoc:
 
 ```bash
-git tag v1.0.0
+xcodebuild -scheme battery -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=1.0.0 build
 ```
 
 ```bash
-git push origin v1.0.0
+codesign --force --deep --options runtime --sign - build/Build/Products/Release/battery.app
 ```
 
-A few minutes later `v1.0.0` appears under Releases with `battery-v1.0.0.zip`. The version comes from the tag (without the leading `v`) and the build number is the Actions run number. The app is not notarized, so first launch needs the steps under Install.
+2. Zip it:
+
+```bash
+ditto -c -k --keepParent build/Build/Products/Release/battery.app battery-v1.0.0.zip
+```
+
+3. Tag and create the release with the zip:
+
+```bash
+gh release create v1.0.0 battery-v1.0.0.zip --title v1.0.0 --generate-notes
+```
+
+`build/` and `*.zip` are git-ignored. Once the runners have Xcode 27, pushing a tag like `v1.0.0` makes [`release.yml`](.github/workflows/release.yml) do all three steps. The app is not notarized, so first launch needs the steps under Install.
 
 ## Acknowledgements
 
