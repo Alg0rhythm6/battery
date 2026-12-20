@@ -31,11 +31,12 @@
 
 ## Features
 
-- **Two-line menu bar label**, like a network-speed meter: adapter input on top (system power when on battery), battery net power below (positive while charging, negative while discharging).
+- **Two-line menu bar label**, like a network-speed meter: adapter input on top while plugged in, time remaining (h:mm) on top while on battery, battery net power below (positive while charging, negative while discharging).
 - **Live readings** straight from the SMC: total system power `PSTR` and adapter power `PDTR`, updated about once a second, the same source as [macmon](https://github.com/vladkens/macmon)'s Total. The battery gauge (updated every 30–40 s) is only a fallback.
 - **Time remaining**:
   - On battery: from adaptively smoothed live power, calibrated against how fast the battery really drains.
   - Charging: macOS's own time to full when available, otherwise a model with the usual slowdown past 80 %.
+- **On-device learned correction** uses a 1,553-parameter GRU to adjust the horizon-matched EWMA power estimate after validation. All data stays on this Mac.
 - **Top apps by power** from per-process energy counters, with helper processes folded into their app.
 - **Power chart** for the last 5, 15 or 60 minutes.
 - **Light on power**: power is read every 2 s. With the panel closed, the menu bar updates every 5 s, the app list every 30 s, and the panel isn't redrawn at all. About 0.5 % CPU with default settings.
@@ -52,6 +53,26 @@ xattr -dr com.apple.quarantine /Applications/battery.app
 
 **Requirements**: macOS 14 or later on Apple silicon. Release builds are arm64 only; the code falls back to the battery gauge when the SMC can't be read, but Intel Macs are untested.
 
+## Usage
+
+It lives in the menu bar only: no Dock icon, no main window.
+
+**Menu bar**, two lines:
+- Plugged in: adapter input on top, battery net power below (positive while charging).
+- On battery: time remaining on top (`h:mm`, or `-:--` when there is no estimate yet), battery net power below (negative while discharging).
+
+**Click the menu bar item** to open the panel:
+- **Status and power**: charging state and charge, then adapter input, system power and battery net power.
+- **Time estimate**: time remaining or time to full. The grey line under it shows how it was computed, e.g. `剩余 40.0 Wh ÷ 预测功耗 8.5 W` (40.0 Wh left ÷ predicted 8.5 W); hover it for the full calculation (average power, model correction, drain calibration).
+- **Learning status**: minutes collected at first, then progress such as `有效检验 x/120 · 放电 x/2 段` (measured checks and discharges against the thresholds), and the weight and error once the correction is enabled. Nothing to do: normal battery use collects the data.
+- **Top apps** by power, and the **power chart** (5, 15 or 60 minutes, top right).
+- **Refresh interval** at the bottom, for while the panel is open; with it closed the app refreshes less often to save power. The estimate is unaffected.
+- **退出** (Quit) at the bottom.
+
+**Start at login**: System Settings › General › Login Items, click "+" and add `battery.app`.
+
+**Local data**: the learned model and discharge log are in `~/Library/Application Support/io.github.alg0rhythm6.battery/`. To start learning over, quit the app and delete that folder. `discharge-log.csv` opens in any spreadsheet app.
+
 ## How it works
 
 | Value | Source | Updates |
@@ -61,11 +82,17 @@ xattr -dr com.apple.quarantine /Applications/battery.app
 | Battery net power | `PDTR − PSTR` (on battery: `−PSTR`) | ~1 s |
 | Charge, voltage, capacity | IOKit `AppleSmartBattery` | 30–40 s |
 
-**Time remaining** = energy left (Wh) ÷ (smoothed power × calibration factor).
+**Time remaining** = energy left (Wh) ÷ (predicted power × calibration factor).
 
-- **Smoothing**: a slow average (10 min, stretched to up to 20 min when the load swings) keeps the estimate steady; a fast one (1 min) spots real changes of level. If they stay more than 30 % apart for a minute, the slow one jumps to the new level.
+- **Fallback smoothing** (when the EWMA is unavailable or charge is at or below 5%): a slow average (10 min, stretched to up to 20 min when the load swings) keeps the estimate steady; a fast one (1 min) spots real changes of level. If they stay more than 30 % apart for a minute, the slow one jumps to the new level.
 - **When an app quits**: if it mattered, the next minute (at least 5 readings) is measured on its own and replaces the old level, instead of guessing what the app used.
 - **Calibration**: on battery, the real drop in charge (mAh × V) over at least 5 minutes is compared with the SMC energy over the same span. The resulting factor (0.7–1.5) is smoothed and saved. Spans start and end on fresh gauge updates to avoid its 30–40 s lag.
+
+**Horizon-matched EWMA and GRU** (Stage 2's `gru-res-c5-g16`; c5 is the EWMA). Every 30 seconds the EWMA bank (11 averages, 5–720 minutes) selects an averaging window twice the estimated time to 5% charge, bounded to 5–720 minutes. Every discharge updates the EWMA bank. A single-layer GRU reads 60 steps of 14 features and maps its final 16 hidden values through a linear layer and tanh. Predicted power is `EWMA × exp(weight × residual)`.
+
+The target is the mean power from each prediction until 5%, and no discharge has to reach any level to supply it. Predictions are settled at 5%, plug-in, sleep, a sampling gap or app quit (at least 15 minutes measured after the prediction, except at 5%), and each ending is counted separately. Only plug-in or 5% ends a discharge; sleep and gaps do not start a new one, unless the first reading after sleep, a gap or a restart is more than 3 points higher than last seen (charged while asleep or quit). The **training target** completes the measured part to 5% with the EWMA at that point, scaled by the drain calibration, and each example is weighted in the loss by its measured share (measured time over time to 5%). The **score** that enables the correction uses measured power only, weighted by the same share and summed as "measured checks". Correction requires 120 measured checks across at least two discharges and an estimated 5% reduction in mean squared log error; weight is capped at 0.5 before 720 measured checks. Every 120 labels trigger ten batches of 32 examples (16 new, 16 replay) using Adam and Huber loss, at most one batch per sampling tick. EWMA statistics, weights, optimizer and scores persist in `~/Library/Application Support/io.github.alg0rhythm6.battery/model.json`; waiting labels and up to 4,096 replay examples in `training.bin` next to it, so restarts lose nothing. The two are saved in order on a background queue and paired by model id and save number, so a crash or failed write never mismatches them or trains twice. When other apps quit, averages up to 30 minutes restart at the new level and longer ones drop by the same ratio, but never below the power measured after the quit. A local `discharge-log.csv` in the same folder (trimmed to the newer half past 50 MB) has `row` lines (each 30-second row with its measured seconds and energy, calibration, EWMA, residual and weight), `check` lines (each settled prediction with the measured mean power, measured time, training target and measured share, enough to replay the score exactly) and `end` lines (each settlement and its ending), all tagged with model id, model version, discharge and stretch numbers, with six decimals on every value the score uses. Older models start over.
+
+The [Stage 2 simulation](experiments/stage2_standalone.py) measures time to 5% and derives power from known capacity. The app uses measured power with separate calibration and displays time based on all remaining energy. Simulation errors do not establish real-world accuracy.
 
 **Per-app power** works like macmon: each process's cumulative energy counter (`proc_pid_rusage`, `ri_energy_nj`) is read and differenced over time. Only the current user's processes can be read, and the counter mostly reflects CPU energy, so the rest (display, rest of the chip, system processes) is shown as one extra row.
 
@@ -84,14 +111,37 @@ open battery.xcodeproj
 Pick your own team under Signing & Capabilities and press ⌘R. Tests and lint:
 
 ```bash
-xcrun swiftc battery/PowerReading.swift battery/PowerHistory.swift battery/SMC.swift battery/AppPower.swift battery/Cadence.swift Tests/PowerReadingTests.swift -o /tmp/power-tests && /tmp/power-tests
+xcrun swiftc -O battery/PowerReading.swift battery/PowerHistory.swift battery/SMC.swift battery/AppPower.swift battery/Cadence.swift battery/PowerModel.swift battery/LearningStore.swift Tests/PowerReadingTests.swift -o /tmp/power-tests && /tmp/power-tests
 ```
 
 ```bash
 xcrun swift-format lint --strict --recursive battery Tests tools
 ```
 
-Pushing a tag like `v1.0.0` builds, ad-hoc signs and attaches the app to a GitHub Release.
+## CI/CD
+
+Two GitHub Actions workflows, both on `macos-latest` with the latest stable Xcode:
+
+| Workflow | Runs on | Does |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | pushes to `main`, every pull request, manual dispatch | strict swift-format lint → build and run the logic tests → unsigned Release build (fails on any Swift compiler warning) → zip `battery.app` as a build artifact kept for 14 days |
+| [`release.yml`](.github/workflows/release.yml) | pushing a `v*` tag | logic tests → Release build with the tag's version → ad-hoc signing → a GitHub Release with `battery-vX.Y.Z.zip` and generated notes |
+
+Run the same checks locally before opening a pull request (see Build from source). To try the build of any commit, open its CI run under Actions and download the `battery-app` artifact.
+
+### Releasing
+
+Once CI passes on `main`, push a tag:
+
+```bash
+git tag v1.0.0
+```
+
+```bash
+git push origin v1.0.0
+```
+
+A few minutes later `v1.0.0` appears under Releases with `battery-v1.0.0.zip`. The version comes from the tag (without the leading `v`) and the build number is the Actions run number. The app is not notarized, so first launch needs the steps under Install.
 
 ## Acknowledgements
 

@@ -10,6 +10,8 @@ struct PowerHistory {
     private(set) var samples: [Sample] = []
     private(set) var smoothing = Smoothing()
     var calibration = DrainCalibration()
+    /// On-device learned correction of the horizon-matched EWMA of discharge power (see `LearnedPower`).
+    var learned = LearnedPower()
 
     /// `elapsed` is the time since the previous reading on a monotonic clock. When given and
     /// the wall clock jumped (set back or forward), the stored samples are shifted by the jump
@@ -43,6 +45,13 @@ struct PowerHistory {
         smoothing.add(reading.battery, after: gap, continuous: continuous, realtime: reading.realtime)
         // The calibration span is measured in wall-clock dates; after a jump, start it over.
         calibration.add(reading, at: date, gap: gap, continuous: continuous && !clockJumped)
+        let learning =
+            reading.connected == false && reading.realtime && continuous && !clockJumped
+            && smoothing.charging == false && smoothing.realtime && smoothing.elapsed > 0
+        if let level = smoothing.remeasured { learned.resetLevel(to: level.watts, ratio: level.ratio) }
+        learned.add(
+            reading, gap: gap, valid: learning, spread: smoothing.spread, factor: calibration.factor ?? 1, date: date)
+        updateShown(reading, at: date)
     }
 
     /// Apps that quit had been contributing `watts` to the 10-minute average. Rather than
@@ -78,6 +87,9 @@ struct PowerHistory {
         private var slow = Average()
         private var fast = Average()
         private var shiftedFor = 0.0
+        /// Set for one reading when apps quit and the level was measured again: the new level,
+        /// and its ratio to the old smoothed level.
+        private(set) var remeasured: (watts: Double, ratio: Double)?
         private var hurrying = false
         private var hurrySeconds = 0.0
         private var hurryCount = 0
@@ -88,8 +100,12 @@ struct PowerHistory {
 
         /// Smoothed magnitude of battery power in watts, or nil before any data.
         var watts: Double? { slow.mean }
+        /// The one-minute average, and how much the slow average has been swinging.
+        var fastWatts: Double? { fast.mean }
+        var spread: Double? { slow.relativeSpread }
 
         mutating func add(_ watts: Double?, after gap: Double, continuous: Bool, realtime: Bool = false) {
+            remeasured = nil
             guard let watts, watts != 0 else {
                 self = Smoothing()
                 return
@@ -113,6 +129,7 @@ struct PowerHistory {
                 hurryCount += 1
                 if hurrySeconds >= Self.hurryDuration, hurryCount > Self.hurrySamples, let measured = sinceHurry.mean {
                     // Real readings since the apps quit replace the old level.
+                    if let old = slow.mean, old > 0 { remeasured = (measured, measured / old) }
                     slow.reset(to: measured)
                     fast.reset(to: measured)
                     hurrying = false
@@ -251,32 +268,60 @@ struct PowerHistory {
     /// On battery our estimate comes first: it follows the live SMC power every reading and
     /// doesn't jump when the gauge's figure appears. While charging the gauge knows the real
     /// charge curve, so its time to full wins and our taper model only fills in.
-    func estimatedMinutes(_ reading: PowerReading) -> Int? {
-        guard !reading.full, reading.connected == false || reading.charging == true else { return nil }
-        if reading.charging == true { return reading.systemMinutes ?? ownEstimate(reading) }
-        return ownEstimate(reading) ?? reading.systemMinutes
+    func estimatedMinutes(_ reading: PowerReading) -> Int? { estimate(reading)?.minutes }
+
+    /// How an estimate was made, for the panel's one-line explanation.
+    enum Basis: Equatable {
+        /// Energy left ÷ power: `average` is the horizon-matched EWMA (nil: the 10-minute
+        /// smoothed power), `correction` the learned factor on it (1 when unused), `factor`
+        /// the drain calibration.
+        case battery(energyWh: Double, average: Double?, watts: Double, correction: Double, factor: Double)
+        /// Our taper model at this charging power.
+        case charging(watts: Double)
+        /// macOS's own figure.
+        case system
+
+        /// Whose estimate it is; a change shows at once (see `PowerMonitor`).
+        var fromSystem: Bool { self == .system }
     }
 
-    private func ownEstimate(_ reading: PowerReading) -> Int? {
+    /// The estimate and how it was made.
+    func estimate(_ reading: PowerReading) -> (minutes: Int, basis: Basis)? {
+        guard !reading.full, reading.connected == false || reading.charging == true else { return nil }
+        let system = reading.systemMinutes.map { ($0, Basis.system) }
+        if reading.charging == true { return system ?? ownEstimate(reading) }
+        return ownEstimate(reading) ?? system
+    }
+
+    private func ownEstimate(_ reading: PowerReading) -> (minutes: Int, basis: Basis)? {
         let charging = reading.charging == true
         guard smoothing.charging == charging, smoothing.elapsed >= Self.minimumElapsed,
             let power = smoothing.watts, power >= 0.5, let energy = reading.energyWh, energy > 0
         else { return nil }
         let minutes: Double
+        let basis: Basis
         if charging, let level = reading.charge, let capacity = reading.capacityWh {
             minutes = Self.minutesToFull(charge: level, capacityWh: capacity, watts: power)
+            basis = .charging(watts: power)
         } else {
             // On battery, scale SMC power by how fast the battery has really been draining.
             // The factor corrects SMC readings only; gauge-measured power needs no correction.
             let factor = smoothing.realtime ? (calibration.factor ?? 1) : 1
-            minutes = energy / (power * factor) * 60
+            let learnedWatts = smoothing.realtime ? learned.estimatedWatts : nil
+            let estimate = learnedWatts ?? power
+            guard estimate >= 0.5 else { return nil }
+            minutes = energy / (estimate * factor) * 60
+            let average = learnedWatts == nil ? nil : learned.estimatedBase
+            basis = .battery(
+                energyWh: energy, average: average, watts: estimate * factor,
+                correction: average.map { estimate / $0 } ?? 1, factor: factor)
         }
         guard minutes.isFinite, minutes <= 10080 else { return nil }
         // Past an hour, round to 5 minutes; finer steps only add flicker.
-        return minutes >= 60 ? Int((minutes / 5).rounded()) * 5 : max(1, Int(minutes.rounded()))
+        return (minutes >= 60 ? Int((minutes / 5).rounded()) * 5 : max(1, Int(minutes.rounded())), basis)
     }
 
-    /// Lithium cells charge at roughly constant power up to about 80 %, then switch to
+    /// Charging uses a constant current followed by
     /// constant voltage and taper. The taper is modelled as power falling linearly from
     /// its 80 % value down to 10 % of it at 100 %. `watts` is the current charging power.
     static func minutesToFull(charge: Double, capacityWh: Double, watts: Double) -> Double {
@@ -293,13 +338,127 @@ struct PowerHistory {
         return hours * 60
     }
 
-    func estimateText(_ reading: PowerReading) -> String {
+    /// The estimate as shown: refreshed once a minute (and at once when the power state
+    /// changes, or when there was none), so the panel doesn't flicker between readings.
+    private(set) var shownMinutes: Int?
+    private var shownAt: Date?
+    private var shownState: PowerState?
+    static let shownInterval = 60.0
+    /// How long our estimate must be gone before the shown one switches away from it.
+    static let ownLostDelay = 10.0
+    private var ownMissingSince: Date?
+
+    /// Battery, charging, plugged in but not charging, full: any change refreshes the estimate.
+    enum PowerState: Equatable {
+        case discharging, charging, pluggedIdle, full, unknown
+
+        init(_ reading: PowerReading) {
+            if reading.full {
+                self = .full
+            } else if reading.charging == true {
+                self = .charging
+            } else if reading.connected == true {
+                self = .pluggedIdle
+            } else if reading.connected == false {
+                self = .discharging
+            } else {
+                self = .unknown
+            }
+        }
+    }
+
+    private mutating func updateShown(_ reading: PowerReading, at date: Date) {
+        let state = PowerState(reading)
+        let stale = shownAt.map { abs(date.timeIntervalSince($0)) >= Self.shownInterval } ?? true
+        // On battery macOS's figure only fills in while ours isn't ready: switch either way
+        // as soon as that changes, instead of keeping the other one for the rest of the
+        // minute. Ours is given up only after readings have had no battery power for
+        // `ownLostDelay`: one failed reading resets the smoothing, and ours comes back 30 s
+        // later, so counting that warm-up would flip to macOS and back on a single glitch.
+        let ownAvailable = state == .discharging && ownEstimate(reading) != nil
+        let ownReady = ownAvailable && shownBasis == .system
+        var ownLost = false
+        if state == .discharging, let basis = shownBasis, !basis.fromSystem, !ownAvailable, reading.battery == nil {
+            let since = ownMissingSince ?? date
+            ownMissingSince = since
+            ownLost = date.timeIntervalSince(since) >= Self.ownLostDelay
+        } else {
+            ownMissingSince = nil
+        }
+        guard stale || shownMinutes == nil || shownState != state || ownReady || ownLost else { return }
+        ownMissingSince = nil
+        let estimate = estimate(reading)
+        shownMinutes = estimate?.minutes
+        shownBasis = estimate?.basis
+        shownAt = date
+        shownState = state
+    }
+
+    func estimateText(_ reading: PowerReading) -> String { text(reading, minutes: estimatedMinutes(reading)) }
+
+    /// The text for the panel, using the once-a-minute estimate.
+    func shownText(_ reading: PowerReading) -> String { text(reading, minutes: shownMinutes(reading)) }
+
+    /// The once-a-minute estimate for this reading's power state (the panel and menu bar agree).
+    func shownMinutes(_ reading: PowerReading) -> Int? {
+        shownState == PowerState(reading) ? shownMinutes : estimatedMinutes(reading)
+    }
+
+    /// How the shown estimate was made (refreshed with it).
+    private(set) var shownBasis: Basis?
+
+    func shownBasis(_ reading: PowerReading) -> Basis? {
+        shownState == PowerState(reading) ? shownBasis : estimate(reading)?.basis
+    }
+
+    /// One short line on how the shown estimate was made: energy ÷ the power it is divided by.
+    static func explanation(_ basis: Basis) -> String {
+        switch basis {
+        case .system:
+            return "macOS 给出的时间"
+        case .charging(let watts):
+            return String(format: "按当前充电功率 %.1f W 计算，80%% 以后逐渐减速", watts)
+        case .battery(let energy, _, let watts, _, _):
+            // Always the power actually divided by; which average it came from is in the tooltip.
+            return String(format: "剩余 %.1f Wh ÷ 预测功耗 %.1f W", energy, watts)
+        }
+    }
+
+    /// The whole calculation behind `explanation`, step by step (the line's tooltip).
+    static func explanationDetail(_ basis: Basis, minutes: Int?, charging: Bool) -> String {
+        switch basis {
+        case .system where charging:
+            return "充电时优先用 macOS 给出的充满时间：系统知道真实的充电曲线。macOS 没有给出时才用本机估算。"
+        case .system:
+            return "刚拔掉电源或本机数据不足时，先用 macOS 给出的剩余时间；本机估算就绪后立即替换。"
+        case .charging:
+            return "macOS 没有给出充满时间时，按当前充电功率恒功率计算到 80%，之后假设功率线性下降，到 100% 时降到 10%。"
+        case .battery(let energy, let average, let watts, let correction, let factor):
+            var lines: [String] = []
+            if let average {
+                lines.append(String(format: "平均功耗　%.1f W（按剩余时间选择窗口）", average))
+                lines.append(String(format: "模型修正　× %.2f", correction))
+            } else {
+                lines.append(String(format: "平滑功耗　%.1f W（近约 10 分钟，自适应平均尚未就绪）", watts / factor))
+            }
+            lines.append(String(format: "耗电校准　× %.2f", factor))
+            lines.append(String(format: "预测功耗　%.1f W", watts))
+            lines.append("")
+            lines.append(String(format: "剩余电量　%.1f Wh", energy))
+            let hours = energy / watts
+            lines.append(String(format: "预计续航　%.1f Wh ÷ %.1f W ≈ %.2f 小时", energy, watts, hours))
+            if let minutes, minutes >= 60 { lines.append("显示时按 5 分钟取整") }
+            return lines.joined(separator: "\n")
+        }
+    }
+
+    private func text(_ reading: PowerReading, minutes: Int?) -> String {
         guard !reading.full, reading.charging == true || reading.connected == false else {
             if reading.full { return "电池已充满" }
             return reading.connected == true ? "当前未充电" : "暂无时间估算"
         }
         let title = reading.charging == true ? "预计充满" : "预计可用"
-        guard let minutes = estimatedMinutes(reading) else { return title + " · 估算中…" }
+        guard let minutes else { return title + " · 估算中…" }
         let hours = minutes / 60
         let rest = minutes % 60
         let duration =

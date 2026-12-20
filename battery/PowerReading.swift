@@ -21,6 +21,8 @@ struct PowerReading {
     let full: Bool
     /// When the battery gauge last refreshed these values (roughly every 30–40 s).
     let updated: Date?
+    /// Battery temperature, °C.
+    let temperature: Double?
     /// True when input, load and battery power came from the SMC (live, ~1 s)
     /// rather than the battery gauge.
     private(set) var realtime = false
@@ -134,6 +136,10 @@ struct PowerReading {
             ?? plausibleNet(watts("BatteryPower"))
         battery = connected == false ? net.flatMap { $0 <= 0 ? $0 : nil } : net
         updated = (values["UpdateTime"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
+        // Reported in hundredths of a degree Celsius.
+        temperature = (values["Temperature"] as? NSNumber).map { $0.doubleValue / 100 }.flatMap {
+            (-20...80).contains($0) ? $0 : nil
+        }
     }
 
     var status: String {

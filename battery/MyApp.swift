@@ -1,5 +1,6 @@
-import SwiftUI
+import AppKit
 import Combine
+import SwiftUI
 
 @main
 struct MyApp: App {
@@ -11,7 +12,7 @@ struct MyApp: App {
             ContentView(monitor: monitor, panel: monitor.panel)
         } label: {
             // Equatable: skips re-rendering the image unless the shown text changes.
-            MenuBarLabel(reading: monitor.reading).equatable()
+            MenuBarLabel(reading: monitor.reading, minutes: monitor.minutes).equatable()
         }
         .menuBarExtraStyle(.window)
     }
@@ -50,6 +51,7 @@ final class PowerMonitor: ObservableObject {
     static let intervals: [Double] = [1, 2, 5, 10, 30]
     private static let intervalKey = "refreshInterval"
     private static let calibrationKey = "drainCalibration"
+    private static let learnedKey = "learnedPowerGRU"
     /// Power is read at least this often, whatever is on screen: the estimate and the
     /// chart need steady data, and a reading is cheap (redrawing is what costs).
     static let maxSampleInterval = 2.0
@@ -61,6 +63,8 @@ final class PowerMonitor: ObservableObject {
 
     /// Drives the menu bar label (the only thing observing this object).
     @Published private(set) var reading: PowerReading
+    /// Estimated minutes left, shown in the menu bar on battery (refreshed with `reading`).
+    @Published private(set) var minutes: Int?
     let panel: PanelState
     private var history = PowerHistory()
     /// The most recent reading (the menu bar's may be older while the panel is closed).
@@ -68,6 +72,7 @@ final class PowerMonitor: ObservableObject {
     /// Last app list, for noticing apps that quit.
     private var apps: [AppUsage] = []
     private let appSampler = AppPowerSampler()
+    private let dischargeLog = DischargeLog()
     /// Walking every process runs here, off the main thread; only the result comes back.
     private let appQueue = DispatchQueue(label: "battery.app-power", qos: .utility)
     /// Refresh interval while the panel is open (the setting); persisted.
@@ -112,13 +117,31 @@ final class PowerMonitor: ObservableObject {
         self.interval = interval
         let savedFactor = UserDefaults.standard.double(forKey: Self.calibrationKey)
         if (0.7...1.5).contains(savedFactor) { history.calibration.factor = savedFactor }
+        // The model and its training data live in Application Support (older versions kept
+        // the model in the defaults; that copy is from an incompatible version).
+        UserDefaults.standard.removeObject(forKey: Self.learnedKey)
+        if let learned = LearningStore.load() { history.learned = learned }
         history.append(first, interval: min(interval, Self.maxSampleInterval))
+        minutes = history.shownMinutes(first)
         panel = PanelState(reading: first, history: history, interval: interval)
         panel.onIntervalChange = { [weak self] in self?.setInterval($0) }
         _ = displayCadence.isDue(at: clock.now, every: .seconds(interval))
         _ = appCadence.isDue(at: clock.now, every: .seconds(interval))
         sampleApps()
         schedule()
+        // A saved model that doesn't decode or fit (another version, damaged) is ignored above
+        // and the app starts learning afresh. Quitting and sleeping settle what was measured,
+        // so neither loses the current discharge's predictions.
+        let quit: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { self?.interruptLearning(.quit) }
+        }
+        let sleep: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { self?.interruptLearning(.sleep) }
+        }
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main, using: quit)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main, using: sleep)
     }
 
     private func setInterval(_ value: Double) {
@@ -143,10 +166,32 @@ final class PowerMonitor: ObservableObject {
     private var displayPeriod: Double { panelOpen ? interval : max(interval, Self.closedLabelInterval) }
     private var appPeriod: Double { panelOpen ? interval : max(interval, Self.closedAppInterval) }
 
-    /// Puts the latest reading in the menu bar, and in the panel when it is open.
+    /// What decides whether the time on screen is stale beyond its refresh interval: the
+    /// power state, whose estimate it is (macOS's or ours), and whether there is one at all.
+    private struct ShownKind: Equatable {
+        let state: PowerHistory.PowerState
+        let fromSystem: Bool?
+        let hasTime: Bool
+    }
+
+    private func shownKind(_ reading: PowerReading) -> ShownKind {
+        ShownKind(
+            state: PowerHistory.PowerState(reading), fromSystem: history.shownBasis(reading)?.fromSystem,
+            hasTime: history.shownMinutes(reading) != nil)
+    }
+
+    private var displayedKind: ShownKind?
+
+    /// Puts the latest reading in the menu bar, and in the panel when it is open. Plugging,
+    /// unplugging, a first estimate, or ours replacing macOS's show at once; everything
+    /// else waits for the refresh interval.
     private func showReading(at now: ContinuousClock.Instant) {
+        let kind = shownKind(latest)
+        if kind != displayedKind { displayCadence.reset() }
         guard displayCadence.isDue(at: now, every: .seconds(displayPeriod)) else { return }
         reading = latest
+        minutes = history.shownMinutes(latest)
+        displayedKind = kind
         if panelOpen { publishPanel() }
     }
 
@@ -158,9 +203,52 @@ final class PowerMonitor: ObservableObject {
         latest = sample
         latestAt = now
         let factor = history.calibration.factor
+        let before = history.learned.baseline.seconds
+        let waiting = history.learned.waitingLabels
+        let marks = logMarks
         history.append(sample, interval: sampleInterval, elapsed: elapsed)
         if let updated = history.calibration.factor, updated != factor {
             UserDefaults.standard.set(updated, forKey: Self.calibrationKey)
+        }
+        logLearning(since: marks)
+        // Every discharge updates the EWMA bank, even before any label is due. Training data
+        // (up to ~15 MB) is written when labels arrive and when the training backlog clears.
+        let after = history.learned.waitingLabels
+        let round = LearnedPower.roundSize
+        let trainingChanged = after > waiting || (waiting >= round && after < round)
+        if Int(before / 600) != Int(history.learned.baseline.seconds / 600) || trainingChanged {
+            saveLearned(training: trainingChanged)
+        }
+    }
+
+    private var logMarks: (rows: Int, settlements: Int) {
+        (history.learned.rowCount, history.learned.settlementCount)
+    }
+
+    private func logLearning(since marks: (rows: Int, settlements: Int)) {
+        if history.learned.rowCount != marks.rows, let row = history.learned.lastRow { dischargeLog.append(row) }
+        if history.learned.settlementCount != marks.settlements, let settlement = history.learned.lastSettlement {
+            dischargeLog.append(settlement)
+        }
+    }
+
+    private func interruptLearning(_ ending: LearnedPower.Ending) {
+        let marks = logMarks
+        history.learned.interrupt(ending, at: Date())
+        logLearning(since: marks)
+        saveLearned(training: true)
+        LearningStore.flush()
+        dischargeLog.flush()
+    }
+
+    /// Saves the model; with its training data too when asked, or whenever the network or
+    /// the data changed since they were last saved together, so the pair on disk always fits.
+    private func saveLearned(training: Bool = false) {
+        guard history.learned.baseline.seconds > 0 else { return }
+        let withTraining = training || history.learned.trainingDirty
+        if withTraining { history.learned.beginTrainingSave() }
+        LearningStore.save(history.learned, training: withTraining) { [weak self] in
+            self?.history.learned.trainingSaveFailed()
         }
     }
 

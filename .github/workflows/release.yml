@@ -21,7 +21,7 @@ jobs:
 
       - name: Logic tests
         run: |
-          xcrun swiftc -O battery/PowerReading.swift battery/PowerHistory.swift battery/SMC.swift battery/AppPower.swift battery/Cadence.swift \
+          xcrun swiftc -O battery/PowerReading.swift battery/PowerHistory.swift battery/SMC.swift battery/AppPower.swift battery/Cadence.swift battery/PowerModel.swift battery/LearningStore.swift \
             Tests/PowerReadingTests.swift -o "$RUNNER_TEMP/power-tests"
           "$RUNNER_TEMP/power-tests"
 

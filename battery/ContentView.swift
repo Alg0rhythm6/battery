@@ -21,13 +21,32 @@ struct ContentView: View {
                 ProgressView(value: Double(percent), total: 100)
                     .tint(percent <= 20 && reading.charging != true ? .red : .green)
             }
-            Label(panel.history.estimateText(reading), systemImage: "clock")
+            Label(panel.history.shownText(reading), systemImage: "clock")
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help(
                     reading.charging == true
                         ? "充电时优先用 macOS 给的时间；没有时按当前充电功率估算，80% 以后按充电减速修正。"
-                        : "按约 10 分钟平滑后的实时功率估算；刚插拔电源时先用 macOS 给的时间。")
+                        : "剩余时间 = 剩余电量 ÷ 预测功耗。预测功耗是按剩余时间选择窗口的平均功耗（剩得多看长期平均，快没电看最近），学习满足条件后再乘以模型修正，最后乘以耗电校准系数。刚插拔电源或数据不足时先用 macOS 给的时间。"
+                )
+            if let basis = panel.history.shownBasis(reading) {
+                Text(PowerHistory.explanation(basis))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, -8)
+                    .help(
+                        PowerHistory.explanationDetail(
+                            basis, minutes: panel.history.shownMinutes(reading), charging: reading.charging == true))
+            }
+            if let learning = learningCaption {
+                Text(learning)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, -8)
+                    .help(learningHelp)
+            }
             VStack(spacing: 11) {
                 row("接口输入", "bolt.fill", reading.input, .orange)
                 row("系统用电", "desktopcomputer", reading.load, .blue)
@@ -63,6 +82,53 @@ struct ContentView: View {
         // MenuBarExtra keeps this view alive while the panel is closed, so onAppear can't
         // tell; the window's occlusion state says whether it is actually on screen.
         .background(WindowVisibility { monitor.panelOpen = $0 })
+    }
+
+    /// What the on-device model has learned so far, once it has seen any discharge.
+    private var learningCaption: String? {
+        // Only the model's own state: where the time above came from is the line under it.
+        let learned = panel.history.learned
+        let measuring = Int(learned.measuringSeconds / 60)
+        guard learned.checks > 0 else {
+            guard learned.estimatedWatts != nil else { return nil }
+            return measuring > 0 ? "自学习中 · 本段已采集 \(measuring) 分钟" : "自学习中 · 正在收集放电数据"
+        }
+        // Progress against the thresholds, never past them; rounded down like the check
+        // itself (119.6 is not yet 120).
+        let needed = Int(LearnedPower.minimumChecks)
+        let evidence = min(Int(learned.evidence.rounded(.down)), needed)
+        let sessions = min(learned.sessions, LearnedPower.minimumSessions)
+        let progress = "有效检验 \(evidence)/\(needed) · 放电 \(sessions)/\(LearnedPower.minimumSessions) 段"
+        guard learned.weight > 0 else {
+            let ready = learned.evidence >= LearnedPower.minimumChecks && learned.sessions >= LearnedPower.minimumSessions
+            return ready ? "自学习中 · 预测改善尚未达到 5%" : "自学习中 · " + progress
+        }
+        // The correction only enters the estimate on battery, with live SMC readings.
+        let active = reading.connected == false && learned.estimatedWatts != nil
+        var text =
+            (active ? "自学习修正 · 权重 " : "自学习修正已就绪（用电池时生效）· 权重 ")
+            + "\(Int((learned.weight * 100).rounded()))%"
+        // The real track record of what was applied: observed power error, in watts.
+        if let applied = learned.appliedMAE, let smoothing = learned.baselineMAE {
+            text += String(format: " · 功率误差 %.1f W（仅 EWMA %.1f W）", applied, smoothing)
+        }
+        return text
+    }
+
+    /// How the model learns, with its own record so far.
+    private var learningHelp: String {
+        let learned = panel.history.learned
+        let names: [(String, LearnedPower.Ending)] = [
+            ("到 5%", .reserve), ("插电", .adapter), ("睡眠", .sleep), ("采样中断", .gap), ("退出", .quit)
+        ]
+        let ends = names.map { "\($0.0) \(learned.count($0.1))" }.joined(separator: "，")
+        return """
+            每 30 秒记录一次预测：从此刻到电量 5% 的平均功耗。不要求放电到任何电量：到 5%、插电、睡眠、采样中断或退出 app 时，才检验已有的预测（每条预测之后至少要有 15 分钟实测，到 5% 除外）。所以连续用电池时，要等这些时刻才会出现检验次数。
+            训练目标：实测部分加上按当时 EWMA（已校准）补全到 5% 的部分，样本按实测占比加权。
+            启用判断只看实测功耗，按实测占比计入有效检验。有效检验满 120 次、覆盖 2 段放电（插电、到 5%，或睡眠和退出期间电量回升 3% 以上，才算一段结束），且预计误差降低至少 5%，才修正 EWMA。
+            已检验 \(learned.checks) 次，有效检验 \(String(format: "%.1f", learned.evidence)) 次，\(learned.sessions) 段放电；结算：\(ends)。待训练 \(learned.waitingLabels) 条，回放 \(learned.replayCount) 条。
+            数据和放电日志仅保存在本机。
+            """
     }
 
     /// Where the power figures come from: live SMC readings, or the slower battery gauge.
