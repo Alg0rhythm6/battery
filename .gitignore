@@ -15,3 +15,6 @@ xcuserdata/
 # Local only: model experiments and the icon generator
 experiments/
 tools/
+
+# Local maintainer notes
+README.local.md
