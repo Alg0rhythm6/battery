@@ -58,7 +58,7 @@ xattr -dr com.apple.quarantine /Applications/battery.app
 - 耗电最多的应用、功率曲线；
 - 底部可以选刷新间隔，或者退出。
 
-想开机自动启动：在「系统设置 › 通用 › 登录项」里点「+」，添加 `battery.app`。
+想开机自动启动：先把 `battery.app` 放进「应用程序」文件夹，再打开面板里的「开机时启动」开关。
 
 ## 隐私
 

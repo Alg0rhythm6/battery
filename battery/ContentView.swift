@@ -1,11 +1,14 @@
 import SwiftUI
 import AppKit
+import ServiceManagement
 
 struct ContentView: View {
     /// Not observed: only used to report whether the panel is visible.
     let monitor: PowerMonitor
     @ObservedObject var panel: PanelState
     private var reading: PowerReading { panel.reading }
+    /// Counts panel openings, so the login item switch rereads the system's state each time.
+    @State private var openings = 0
 
     var body: some View {
         VStack(spacing: 14) {
@@ -64,6 +67,7 @@ struct ContentView: View {
             AppPowerList(apps: panel.apps, unavailable: panel.appsUnavailable, systemWatts: reading.realtime ? reading.load : nil)
             PowerChart(samples: panel.history.samples)
             Divider()
+            LoginItemToggle(openings: openings)
             HStack {
                 Text("刷新").foregroundStyle(.secondary)
                 // Segments instead of a pop-up menu: no extra menu window (and none of the
@@ -81,7 +85,11 @@ struct ContentView: View {
         .frame(width: 340)
         // MenuBarExtra keeps this view alive while the panel is closed, so onAppear can't
         // tell; the window's occlusion state says whether it is actually on screen.
-        .background(WindowVisibility { monitor.panelOpen = $0 })
+        .background(
+            WindowVisibility { visible in
+                monitor.panelOpen = visible
+                if visible { openings += 1 }
+            })
     }
 
     /// What the on-device model has learned so far, once it has seen any discharge.
@@ -231,5 +239,65 @@ struct WindowVisibility: NSViewRepresentable {
         }
 
         private func report() { onChange(window?.occlusionState.contains(.visible) == true) }
+    }
+}
+
+/// Start at login, through the system's own login items (off unless the user turns it on).
+/// The switch always shows the system's state, so turning it off in System Settings shows here.
+private struct LoginItemToggle: View {
+    let openings: Int
+    @State private var status = SMAppService.mainApp.status
+    @State private var failure: String?
+
+    /// Registered from anywhere else (Downloads, a build folder), the login item breaks as
+    /// soon as the app is moved, so it only offers itself from an Applications folder.
+    private var installed: Bool {
+        let folder = Bundle.main.bundleURL.deletingLastPathComponent().path
+        return folder == "/Applications" || folder.hasSuffix("/Applications")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: Binding(get: { status == .enabled || status == .requiresApproval }, set: set)) {
+                Text("开机时启动").foregroundStyle(.secondary)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .disabled(!installed && status != .enabled)
+            .help("登录 Mac 时自动打开 battery。也可以在「系统设置 › 通用 › 登录项」里管理。")
+            if let note {
+                HStack(spacing: 6) {
+                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    if status == .requiresApproval {
+                        Button("打开系统设置") { SMAppService.openSystemSettingsLoginItems() }
+                            .controlSize(.small)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The panel's view stays alive while it is closed: reread on every opening, in case
+        // the login item was changed in System Settings meanwhile.
+        .onChange(of: openings) {
+            status = SMAppService.mainApp.status
+            failure = nil
+        }
+    }
+
+    private var note: String? {
+        if let failure { return failure }
+        if status == .requiresApproval { return "需要在系统设置的登录项里允许" }
+        if !installed && status != .enabled { return "先把 battery.app 移到「应用程序」文件夹再开启" }
+        return nil
+    }
+
+    private func set(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            failure = nil
+        } catch {
+            failure = on ? "开启失败：\(error.localizedDescription)" : "关闭失败：\(error.localizedDescription)"
+        }
+        status = SMAppService.mainApp.status
     }
 }

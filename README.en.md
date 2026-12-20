@@ -53,7 +53,7 @@ Requires macOS 14 or later on Apple silicon.
 
 It lives in the menu bar only. Click it to open the panel: charge and power readings, the time estimate (hover the grey line under it for the full calculation), learning progress (nothing to do: normal battery use collects the data), top apps, the power chart, and at the bottom the refresh interval and Quit (退出).
 
-To start it at login: System Settings › General › Login Items, click "+" and add `battery.app`.
+To start it at login, keep `battery.app` in Applications and turn on 开机时启动 (start at login) in the panel.
 
 ## Privacy
 
