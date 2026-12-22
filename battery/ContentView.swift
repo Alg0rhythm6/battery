@@ -17,7 +17,7 @@ struct ContentView: View {
                     .font(.headline)
                 Spacer()
                 if let percent = reading.percent {
-                    Text("\(percent)%").monospacedDigit()
+                    Text(verbatim: "\(percent)%").monospacedDigit()
                 }
             }
             if let percent = reading.percent {
@@ -73,7 +73,7 @@ struct ContentView: View {
                 // Segments instead of a pop-up menu: no extra menu window (and none of the
                 // makeKeyWindow warnings it logs), and one click to change.
                 SegmentedPicker(selection: $panel.interval, options: PowerMonitor.intervals, segmentWidth: 36) {
-                    "\(Int($0))秒"
+                    String(format: NSLocalizedString("%lld秒", comment: ""), Int($0))
                 }
                 .help("面板打开时的刷新间隔。面板关着时，菜单栏至少每 5 秒、应用耗电至少每 30 秒更新一次；功率读数始终至少每 2 秒一次，预计时间不受影响。")
                 Spacer()
@@ -99,26 +99,33 @@ struct ContentView: View {
         let measuring = Int(learned.measuringSeconds / 60)
         guard learned.checks > 0 else {
             guard learned.estimatedWatts != nil else { return nil }
-            return measuring > 0 ? "自学习中 · 本段已采集 \(measuring) 分钟" : "自学习中 · 正在收集放电数据"
+            return measuring > 0
+                ? String(format: NSLocalizedString("自学习中 · 本段已采集 %lld 分钟", comment: ""), measuring)
+                : NSLocalizedString("自学习中 · 正在收集放电数据", comment: "")
         }
         // Progress against the thresholds, never past them; rounded down like the check
         // itself (119.6 is not yet 120).
         let needed = Int(LearnedPower.minimumChecks)
         let evidence = min(Int(learned.evidence.rounded(.down)), needed)
         let sessions = min(learned.sessions, LearnedPower.minimumSessions)
-        let progress = "有效检验 \(evidence)/\(needed) · 放电 \(sessions)/\(LearnedPower.minimumSessions) 段"
         guard learned.weight > 0 else {
             let ready = learned.evidence >= LearnedPower.minimumChecks && learned.sessions >= LearnedPower.minimumSessions
-            return ready ? "自学习中 · 预测改善尚未达到 5%" : "自学习中 · " + progress
+            return ready
+                ? NSLocalizedString("自学习中 · 预测改善尚未达到 5%", comment: "")
+                : String(
+                    format: NSLocalizedString("自学习中 · 有效检验 %lld/%lld · 放电 %lld/%lld 段", comment: ""),
+                    evidence, needed, sessions, LearnedPower.minimumSessions)
         }
         // The correction only enters the estimate on battery, with live SMC readings.
         let active = reading.connected == false && learned.estimatedWatts != nil
-        var text =
-            (active ? "自学习修正 · 权重 " : "自学习修正已就绪（用电池时生效）· 权重 ")
-            + "\(Int((learned.weight * 100).rounded()))%"
+        var text = String(
+            format: active
+                ? NSLocalizedString("自学习修正 · 权重 %lld%%", comment: "")
+                : NSLocalizedString("自学习修正已就绪（用电池时生效）· 权重 %lld%%", comment: ""),
+            Int((learned.weight * 100).rounded()))
         // The real track record of what was applied: observed power error, in watts.
         if let applied = learned.appliedMAE, let smoothing = learned.baselineMAE {
-            text += String(format: " · 功率误差 %.1f W（仅 EWMA %.1f W）", applied, smoothing)
+            text += String(format: NSLocalizedString(" · 功率误差 %.1f W（仅 EWMA %.1f W）", comment: ""), applied, smoothing)
         }
         return text
     }
@@ -126,28 +133,33 @@ struct ContentView: View {
     /// How the model learns, with its own record so far.
     private var learningHelp: String {
         let learned = panel.history.learned
-        let names: [(String, LearnedPower.Ending)] = [
-            ("到 5%", .reserve), ("插电", .adapter), ("睡眠", .sleep), ("采样中断", .gap), ("退出", .quit)
-        ]
-        let ends = names.map { "\($0.0) \(learned.count($0.1))" }.joined(separator: "，")
-        return """
-            每 30 秒记录一次预测：从此刻到电量 5% 的平均功耗。不要求放电到任何电量：到 5%、插电、睡眠、采样中断或退出 app 时，才检验已有的预测（每条预测之后至少要有 15 分钟实测，到 5% 除外）。所以连续用电池时，要等这些时刻才会出现检验次数。
-            训练目标：实测部分加上按当时 EWMA（已校准）补全到 5% 的部分，样本按实测占比加权。
-            启用判断只看实测功耗，按实测占比计入有效检验。有效检验满 120 次、覆盖 2 段放电（插电、到 5%，或睡眠和退出期间电量回升 3% 以上，才算一段结束），且预计误差降低至少 5%，才修正 EWMA。
-            已检验 \(learned.checks) 次，有效检验 \(String(format: "%.1f", learned.evidence)) 次，\(learned.sessions) 段放电；结算：\(ends)。待训练 \(learned.waitingLabels) 条，回放 \(learned.replayCount) 条。
-            数据和放电日志仅保存在本机。
-            """
+        return [
+            NSLocalizedString(
+                "每 30 秒记录一次预测：从此刻到电量 5% 的平均功耗。不要求放电到任何电量：到 5%、插电、睡眠、采样中断或退出 app 时，才检验已有的预测（每条预测之后至少要有 15 分钟实测，到 5% 除外）。所以连续用电池时，要等这些时刻才会出现检验次数。",
+                comment: ""),
+            NSLocalizedString("训练目标：实测部分加上按当时 EWMA（已校准）补全到 5% 的部分，样本按实测占比加权。", comment: ""),
+            NSLocalizedString(
+                "启用判断只看实测功耗，按实测占比计入有效检验。有效检验满 120 次、覆盖 2 段放电（插电、到 5%，或睡眠和退出期间电量回升 3% 以上，才算一段结束），且预计误差降低至少 5%，才修正 EWMA。",
+                comment: ""),
+            String(
+                format: NSLocalizedString(
+                    "已检验 %lld 次，有效检验 %.1f 次，%lld 段放电；结算：到 5%% %lld，插电 %lld，睡眠 %lld，采样中断 %lld，退出 %lld。待训练 %lld 条，回放 %lld 条。",
+                    comment: ""),
+                learned.checks, learned.evidence, learned.sessions, learned.count(.reserve), learned.count(.adapter),
+                learned.count(.sleep), learned.count(.gap), learned.count(.quit), learned.waitingLabels, learned.replayCount),
+            NSLocalizedString("数据和放电日志仅保存在本机。", comment: "")
+        ].joined(separator: "\n")
     }
 
     /// Where the power figures come from: live SMC readings, or the slower battery gauge.
     private var sourceCaption: String? {
-        if reading.realtime { return "功率为 SMC 实时读数 · 随刷新间隔更新" }
+        if reading.realtime { return NSLocalizedString("功率为 SMC 实时读数 · 随刷新间隔更新", comment: "") }
         guard let updated = reading.updated else { return nil }
         let age = max(0, Int(-updated.timeIntervalSinceNow))
-        return "电池数据 \(age) 秒前更新 · 电池约每 30–40 秒更新一次"
+        return String(format: NSLocalizedString("电池数据 %lld 秒前更新 · 电池约每 30–40 秒更新一次", comment: ""), age)
     }
 
-    private func row(_ title: String, _ symbol: String, _ value: Double?, _ color: Color) -> some View {
+    private func row(_ title: LocalizedStringKey, _ symbol: String, _ value: Double?, _ color: Color) -> some View {
         HStack {
             Image(systemName: symbol).foregroundStyle(color).frame(width: 22)
             Text(title)
@@ -286,8 +298,8 @@ private struct LoginItemToggle: View {
 
     private var note: String? {
         if let failure { return failure }
-        if status == .requiresApproval { return "需要在系统设置的登录项里允许" }
-        if !installed && status != .enabled { return "先把 battery.app 移到「应用程序」文件夹再开启" }
+        if status == .requiresApproval { return NSLocalizedString("需要在系统设置的登录项里允许", comment: "") }
+        if !installed && status != .enabled { return NSLocalizedString("先把 battery.app 移到「应用程序」文件夹再开启", comment: "") }
         return nil
     }
 
@@ -296,7 +308,9 @@ private struct LoginItemToggle: View {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             failure = nil
         } catch {
-            failure = on ? "开启失败：\(error.localizedDescription)" : "关闭失败：\(error.localizedDescription)"
+            failure = String(
+                format: on ? NSLocalizedString("开启失败：%@", comment: "") : NSLocalizedString("关闭失败：%@", comment: ""),
+                error.localizedDescription)
         }
         status = SMAppService.mainApp.status
     }

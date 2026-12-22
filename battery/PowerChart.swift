@@ -14,7 +14,9 @@ struct PowerChart: View {
                 Label("充电", systemImage: "circle.fill").foregroundStyle(.green)
                 Label("放电", systemImage: "circle.fill").foregroundStyle(.orange)
                 Spacer()
-                SegmentedPicker(selection: $minutes, options: Self.ranges) { "\($0) 分" }
+                SegmentedPicker(selection: $minutes, options: Self.ranges) {
+                    String(format: NSLocalizedString("%lld 分", comment: ""), $0)
+                }
             }
             .font(.callout)
             // Always reserve the chart's space so the panel never changes height.
@@ -90,7 +92,7 @@ struct PowerChart: View {
             // Skip the 0 W label when it would collide with the top or bottom label.
             if level == 0, levels.count == 3, min(abs(row - y(scale.high)), abs(row - y(scale.low))) < 14 { continue }
             context.draw(
-                Text("\(Int(level)) W").font(.caption2).foregroundColor(.secondary),
+                Text(verbatim: "\(Int(level)) W").font(.caption2).foregroundColor(.secondary),
                 at: CGPoint(x: left - 6, y: row), anchor: .trailing)
         }
 

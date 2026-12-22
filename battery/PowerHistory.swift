@@ -415,12 +415,12 @@ struct PowerHistory {
     static func explanation(_ basis: Basis) -> String {
         switch basis {
         case .system:
-            return "macOS 给出的时间"
+            return NSLocalizedString("macOS 给出的时间", comment: "")
         case .charging(let watts):
-            return String(format: "按当前充电功率 %.1f W 计算，80%% 以后逐渐减速", watts)
+            return String(format: NSLocalizedString("按当前充电功率 %.1f W 计算，80%% 以后逐渐减速", comment: ""), watts)
         case .battery(let energy, _, let watts, _, _):
             // Always the power actually divided by; which average it came from is in the tooltip.
-            return String(format: "剩余 %.1f Wh ÷ 预测功耗 %.1f W", energy, watts)
+            return String(format: NSLocalizedString("剩余 %.1f Wh ÷ 预测功耗 %.1f W", comment: ""), energy, watts)
         }
     }
 
@@ -428,42 +428,53 @@ struct PowerHistory {
     static func explanationDetail(_ basis: Basis, minutes: Int?, charging: Bool) -> String {
         switch basis {
         case .system where charging:
-            return "充电时优先用 macOS 给出的充满时间：系统知道真实的充电曲线。macOS 没有给出时才用本机估算。"
+            return NSLocalizedString("充电时优先用 macOS 给出的充满时间：系统知道真实的充电曲线。macOS 没有给出时才用本机估算。", comment: "")
         case .system:
-            return "刚拔掉电源或本机数据不足时，先用 macOS 给出的剩余时间；本机估算就绪后立即替换。"
+            return NSLocalizedString("刚拔掉电源或本机数据不足时，先用 macOS 给出的剩余时间；本机估算就绪后立即替换。", comment: "")
         case .charging:
-            return "macOS 没有给出充满时间时，按当前充电功率恒功率计算到 80%，之后假设功率线性下降，到 100% 时降到 10%。"
+            return NSLocalizedString("macOS 没有给出充满时间时，按当前充电功率恒功率计算到 80%，之后假设功率线性下降，到 100% 时降到 10%。", comment: "")
         case .battery(let energy, let average, let watts, let correction, let factor):
             var lines: [String] = []
             if let average {
-                lines.append(String(format: "平均功耗　%.1f W（按剩余时间选择窗口）", average))
-                lines.append(String(format: "模型修正　× %.2f", correction))
+                lines.append(String(format: NSLocalizedString("平均功耗　%.1f W（按剩余时间选择窗口）", comment: ""), average))
+                lines.append(String(format: NSLocalizedString("模型修正　× %.2f", comment: ""), correction))
             } else {
-                lines.append(String(format: "平滑功耗　%.1f W（近约 10 分钟，自适应平均尚未就绪）", watts / factor))
+                lines.append(String(format: NSLocalizedString("平滑功耗　%.1f W（近约 10 分钟，自适应平均尚未就绪）", comment: ""), watts / factor))
             }
-            lines.append(String(format: "耗电校准　× %.2f", factor))
-            lines.append(String(format: "预测功耗　%.1f W", watts))
+            lines.append(String(format: NSLocalizedString("耗电校准　× %.2f", comment: ""), factor))
+            lines.append(String(format: NSLocalizedString("预测功耗　%.1f W", comment: ""), watts))
             lines.append("")
-            lines.append(String(format: "剩余电量　%.1f Wh", energy))
+            lines.append(String(format: NSLocalizedString("剩余电量　%.1f Wh", comment: ""), energy))
             let hours = energy / watts
-            lines.append(String(format: "预计续航　%.1f Wh ÷ %.1f W ≈ %.2f 小时", energy, watts, hours))
-            if let minutes, minutes >= 60 { lines.append("显示时按 5 分钟取整") }
+            lines.append(String(format: NSLocalizedString("预计续航　%.1f Wh ÷ %.1f W ≈ %.2f 小时", comment: ""), energy, watts, hours))
+            if let minutes, minutes >= 60 { lines.append(NSLocalizedString("显示时按 5 分钟取整", comment: "")) }
             return lines.joined(separator: "\n")
         }
     }
 
     private func text(_ reading: PowerReading, minutes: Int?) -> String {
         guard !reading.full, reading.charging == true || reading.connected == false else {
-            if reading.full { return "电池已充满" }
-            return reading.connected == true ? "当前未充电" : "暂无时间估算"
+            if reading.full { return NSLocalizedString("电池已充满", comment: "") }
+            return reading.connected == true
+                ? NSLocalizedString("当前未充电", comment: "") : NSLocalizedString("暂无时间估算", comment: "")
         }
-        let title = reading.charging == true ? "预计充满" : "预计可用"
-        guard let minutes else { return title + " · 估算中…" }
+        let charging = reading.charging == true
+        guard let minutes else {
+            return charging
+                ? NSLocalizedString("预计充满 · 估算中…", comment: "") : NSLocalizedString("预计可用 · 估算中…", comment: "")
+        }
         let hours = minutes / 60
         let rest = minutes % 60
         let duration =
-            hours == 0 ? "\(minutes) 分钟" : rest == 0 ? "\(hours) 小时" : "\(hours) 小时 \(rest) 分钟"
-        return title + " · 约 " + duration
+            hours == 0
+            ? String(format: NSLocalizedString("%lld 分钟", comment: ""), minutes)
+            : rest == 0
+                ? String(format: NSLocalizedString("%lld 小时", comment: ""), hours)
+                : String(format: NSLocalizedString("%lld 小时 %lld 分钟", comment: ""), hours, rest)
+        return String(
+            format: charging
+                ? NSLocalizedString("预计充满 · 约 %@", comment: "") : NSLocalizedString("预计可用 · 约 %@", comment: ""),
+            duration)
     }
 
     /// Averages samples into fixed time slots aligned to the clock, so a long view of

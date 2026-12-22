@@ -27,7 +27,7 @@
   <img src="docs/images/panel-dark.png" width="340" alt="Panel (dark)">
 </p>
 
-> The interface is in Chinese.
+> The interface follows your system language: Chinese or English. The screenshots show the Chinese one.
 
 ## Features
 
@@ -56,9 +56,9 @@ Requires macOS 14 or later on Apple silicon.
 
 ## Usage
 
-It lives in the menu bar only. Click it to open the panel: charge and power readings, the time estimate (hover the grey line under it for the full calculation), learning progress (nothing to do: normal battery use collects the data), top apps, the power chart, and at the bottom the refresh interval and Quit (退出).
+It lives in the menu bar only. Click it to open the panel: charge and power readings, the time estimate (hover the grey line under it for the full calculation), learning progress (nothing to do: normal battery use collects the data), top apps, the power chart, and at the bottom the refresh interval and Quit.
 
-To start it at login, keep `battery.app` in Applications and turn on 开机时启动 (start at login) in the panel.
+To start it at login, keep `battery.app` in Applications and turn on Start at login in the panel.
 
 ## Privacy
 

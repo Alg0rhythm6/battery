@@ -143,11 +143,11 @@ struct PowerReading {
     }
 
     var status: String {
-        if connected == false { return "使用电池" }
-        if full { return "已充满" }
-        if charging == true { return "正在充电" }
-        if connected == true { return "已接电源" }
-        return "暂无电源数据"
+        if connected == false { return NSLocalizedString("使用电池", comment: "") }
+        if full { return NSLocalizedString("已充满", comment: "") }
+        if charging == true { return NSLocalizedString("正在充电", comment: "") }
+        if connected == true { return NSLocalizedString("已接电源", comment: "") }
+        return NSLocalizedString("暂无电源数据", comment: "")
     }
 
     /// SF Symbol that tracks the charge level, with a bolt while charging.

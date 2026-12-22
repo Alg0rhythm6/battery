@@ -1,0 +1,1179 @@
+{
+  "sourceLanguage" : "zh-Hans",
+  "strings" : {
+    " · 功率误差 %.1f W（仅 EWMA %.1f W）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · error %.1f W (EWMA %.1f W)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 功率误差 %.1f W（仅 EWMA %.1f W）"
+          }
+        }
+      }
+    },
+    "%lld 分" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分"
+          }
+        }
+      }
+    },
+    "%lld 分钟" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分钟"
+          }
+        }
+      }
+    },
+    "%lld 小时" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 小时"
+          }
+        }
+      }
+    },
+    "%lld 小时 %lld 分钟" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h %lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 小时 %lld 分钟"
+          }
+        }
+      }
+    },
+    "%lld秒" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld秒"
+          }
+        }
+      }
+    },
+    "macOS 没有给出充满时间时，按当前充电功率恒功率计算到 80%，之后假设功率线性下降，到 100% 时降到 10%。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used when macOS gives no time to full: constant power up to 80%, then falling linearly to 10% of it at 100%."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 没有给出充满时间时，按当前充电功率恒功率计算到 80%，之后假设功率线性下降，到 100% 时降到 10%。"
+          }
+        }
+      }
+    },
+    "macOS 给出的时间" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time given by macOS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 给出的时间"
+          }
+        }
+      }
+    },
+    "使用电池" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On battery"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用电池"
+          }
+        }
+      }
+    },
+    "充电" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "充电"
+          }
+        }
+      }
+    },
+    "充电时优先用 macOS 给出的充满时间：系统知道真实的充电曲线。macOS 没有给出时才用本机估算。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While charging, macOS's own time to full comes first: the system knows the real charging curve. The app's estimate is used only when macOS gives none."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "充电时优先用 macOS 给出的充满时间：系统知道真实的充电曲线。macOS 没有给出时才用本机估算。"
+          }
+        }
+      }
+    },
+    "充电时优先用 macOS 给的时间；没有时按当前充电功率估算，80% 以后按充电减速修正。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While charging, macOS's own time comes first; without one, it is estimated from the current charging power, allowing for the slowdown past 80%."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "充电时优先用 macOS 给的时间；没有时按当前充电功率估算，80% 以后按充电减速修正。"
+          }
+        }
+      }
+    },
+    "先把 battery.app 移到「应用程序」文件夹再开启" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move battery.app to Applications first"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先把 battery.app 移到「应用程序」文件夹再开启"
+          }
+        }
+      }
+    },
+    "关闭失败：%@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't turn it off: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭失败：%@"
+          }
+        }
+      }
+    },
+    "其它应用、屏幕及系统" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other apps, display and system"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其它应用、屏幕及系统"
+          }
+        }
+      }
+    },
+    "刚拔掉电源或本机数据不足时，先用 macOS 给出的剩余时间；本机估算就绪后立即替换。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right after unplugging, or when there isn't enough data yet, macOS's time is shown. The app's own estimate replaces it as soon as it is ready."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刚拔掉电源或本机数据不足时，先用 macOS 给出的剩余时间；本机估算就绪后立即替换。"
+          }
+        }
+      }
+    },
+    "刷新" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新"
+          }
+        }
+      }
+    },
+    "剩余 %.1f Wh ÷ 预测功耗 %.1f W" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%.1f Wh left ÷ predicted %.1f W"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余 %.1f Wh ÷ 预测功耗 %.1f W"
+          }
+        }
+      }
+    },
+    "剩余时间 = 剩余电量 ÷ 预测功耗。预测功耗是按剩余时间选择窗口的平均功耗（剩得多看长期平均，快没电看最近），学习满足条件后再乘以模型修正，最后乘以耗电校准系数。刚插拔电源或数据不足时先用 macOS 给的时间。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time left = energy left ÷ predicted power. Predicted power is an average whose window follows the time left (longer when there is plenty, recent when nearly empty), times the learned correction once it qualifies, times the drain calibration. Right after plugging or unplugging, or without enough data, macOS's time is shown."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余时间 = 剩余电量 ÷ 预测功耗。预测功耗是按剩余时间选择窗口的平均功耗（剩得多看长期平均，快没电看最近），学习满足条件后再乘以模型修正，最后乘以耗电校准系数。刚插拔电源或数据不足时先用 macOS 给的时间。"
+          }
+        }
+      }
+    },
+    "剩余电量　%.1f Wh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy left: %.1f Wh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余电量　%.1f Wh"
+          }
+        }
+      }
+    },
+    "功率为 SMC 实时读数 · 随刷新间隔更新" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live SMC power · updates at the refresh interval"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "功率为 SMC 实时读数 · 随刷新间隔更新"
+          }
+        }
+      }
+    },
+    "启用判断只看实测功耗，按实测占比计入有效检验。有效检验满 120 次、覆盖 2 段放电（插电、到 5%，或睡眠和退出期间电量回升 3% 以上，才算一段结束），且预计误差降低至少 5%，才修正 EWMA。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whether to apply it depends on measured power only, and each check counts by its measured share. The EWMA is corrected only after 120 such checks over 2 discharges (one ends on plugging in, at 5%, or when the charge rose by more than 3% while asleep or quit) and an expected error at least 5% lower."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启用判断只看实测功耗，按实测占比计入有效检验。有效检验满 120 次、覆盖 2 段放电（插电、到 5%，或睡眠和退出期间电量回升 3% 以上，才算一段结束），且预计误差降低至少 5%，才修正 EWMA。"
+          }
+        }
+      }
+    },
+    "已充满" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fully charged"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已充满"
+          }
+        }
+      }
+    },
+    "已接电源" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugged in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已接电源"
+          }
+        }
+      }
+    },
+    "已检验 %lld 次，有效检验 %.1f 次，%lld 段放电；结算：到 5%% %lld，插电 %lld，睡眠 %lld，采样中断 %lld，退出 %lld。待训练 %lld 条，回放 %lld 条。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Predictions checked: %lld (counting as %.1f), discharges: %lld. Ended by: 5%% %lld, plug-in %lld, sleep %lld, gap %lld, quit %lld. Waiting to train: %lld, replay: %lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已检验 %lld 次，有效检验 %.1f 次，%lld 段放电；结算：到 5%% %lld，插电 %lld，睡眠 %lld，采样中断 %lld，退出 %lld。待训练 %lld 条，回放 %lld 条。"
+          }
+        }
+      }
+    },
+    "平均功耗　%.1f W（按剩余时间选择窗口）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average power: %.1f W (window follows the time left)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均功耗　%.1f W（按剩余时间选择窗口）"
+          }
+        }
+      }
+    },
+    "平滑功耗　%.1f W（近约 10 分钟，自适应平均尚未就绪）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smoothed power: %.1f W (last 10 minutes or so; the adaptive average isn't ready)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平滑功耗　%.1f W（近约 10 分钟，自适应平均尚未就绪）"
+          }
+        }
+      }
+    },
+    "开启失败：%@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't turn it on: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启失败：%@"
+          }
+        }
+      }
+    },
+    "开机时启动" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start at login"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开机时启动"
+          }
+        }
+      }
+    },
+    "当前未充电" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not charging"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前未充电"
+          }
+        }
+      }
+    },
+    "打开系统设置" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开系统设置"
+          }
+        }
+      }
+    },
+    "按当前充电功率 %.1f W 计算，80%% 以后逐渐减速" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the current %.1f W, slowing down past 80%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按当前充电功率 %.1f W 计算，80%% 以后逐渐减速"
+          }
+        }
+      }
+    },
+    "接口输入" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adapter input"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接口输入"
+          }
+        }
+      }
+    },
+    "放电" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放电"
+          }
+        }
+      }
+    },
+    "数据和放电日志仅保存在本机。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The data and the discharge log stay on this Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据和放电日志仅保存在本机。"
+          }
+        }
+      }
+    },
+    "显示时按 5 分钟取整" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shown rounded to 5 minutes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示时按 5 分钟取整"
+          }
+        }
+      }
+    },
+    "暂无功率数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No power data yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无功率数据"
+          }
+        }
+      }
+    },
+    "暂无时间估算" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No time estimate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无时间估算"
+          }
+        }
+      }
+    },
+    "暂无电源数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No power data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无电源数据"
+          }
+        }
+      }
+    },
+    "暂时无法获取应用功耗" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App power isn't available right now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法获取应用功耗"
+          }
+        }
+      }
+    },
+    "最近 %lld 分钟电池净功率" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery net power, last %lld minutes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近 %lld 分钟电池净功率"
+          }
+        }
+      }
+    },
+    "模型修正　× %.2f" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learned correction: × %.2f"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型修正　× %.2f"
+          }
+        }
+      }
+    },
+    "正在充电" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在充电"
+          }
+        }
+      }
+    },
+    "正在统计…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Measuring…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在统计…"
+          }
+        }
+      }
+    },
+    "每 30 秒记录一次预测：从此刻到电量 5% 的平均功耗。不要求放电到任何电量：到 5%、插电、睡眠、采样中断或退出 app 时，才检验已有的预测（每条预测之后至少要有 15 分钟实测，到 5% 除外）。所以连续用电池时，要等这些时刻才会出现检验次数。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 30 seconds the app predicts the average power from now until 5% charge. The battery never has to reach any level: predictions are checked at 5%, on plugging in, on sleep, on a sampling gap or when the app quits (each needs at least 15 measured minutes after it, except at 5%). So during one long stretch on battery, the count only moves at those moments."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每 30 秒记录一次预测：从此刻到电量 5% 的平均功耗。不要求放电到任何电量：到 5%、插电、睡眠、采样中断或退出 app 时，才检验已有的预测（每条预测之后至少要有 15 分钟实测，到 5% 除外）。所以连续用电池时，要等这些时刻才会出现检验次数。"
+          }
+        }
+      }
+    },
+    "现在" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在"
+          }
+        }
+      }
+    },
+    "电池净功率" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery net power"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电池净功率"
+          }
+        }
+      }
+    },
+    "电池已充满" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery is full"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电池已充满"
+          }
+        }
+      }
+    },
+    "电池数据 %lld 秒前更新 · 电池约每 30–40 秒更新一次" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery data from %lld s ago · it updates every 30–40 s"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电池数据 %lld 秒前更新 · 电池约每 30–40 秒更新一次"
+          }
+        }
+      }
+    },
+    "登录 Mac 时自动打开 battery。也可以在「系统设置 › 通用 › 登录项」里管理。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens battery when you log in to your Mac. You can also manage this in System Settings › General › Login Items."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录 Mac 时自动打开 battery。也可以在「系统设置 › 通用 › 登录项」里管理。"
+          }
+        }
+      }
+    },
+    "系统用电" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System power"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统用电"
+          }
+        }
+      }
+    },
+    "耗电最多的应用" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top apps by power"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耗电最多的应用"
+          }
+        }
+      }
+    },
+    "耗电校准　× %.2f" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drain calibration: × %.2f"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耗电校准　× %.2f"
+          }
+        }
+      }
+    },
+    "自学习中 · 有效检验 %lld/%lld · 放电 %lld/%lld 段" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learning · %lld/%lld checks · %lld/%lld discharges"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自学习中 · 有效检验 %lld/%lld · 放电 %lld/%lld 段"
+          }
+        }
+      }
+    },
+    "自学习中 · 本段已采集 %lld 分钟" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learning · %lld min collected this time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自学习中 · 本段已采集 %lld 分钟"
+          }
+        }
+      }
+    },
+    "自学习中 · 正在收集放电数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learning · collecting battery data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自学习中 · 正在收集放电数据"
+          }
+        }
+      }
+    },
+    "自学习中 · 预测改善尚未达到 5%" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learning · improvement still below 5%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自学习中 · 预测改善尚未达到 5%"
+          }
+        }
+      }
+    },
+    "自学习修正 · 权重 %lld%%" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learned · weight %lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自学习修正 · 权重 %lld%%"
+          }
+        }
+      }
+    },
+    "自学习修正已就绪（用电池时生效）· 权重 %lld%%" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learned, applies on battery · weight %lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自学习修正已就绪（用电池时生效）· 权重 %lld%%"
+          }
+        }
+      }
+    },
+    "训练目标：实测部分加上按当时 EWMA（已校准）补全到 5% 的部分，样本按实测占比加权。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training target: the measured part, completed to 5% with the calibrated EWMA at that point. Each example is weighted by its measured share."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "训练目标：实测部分加上按当时 EWMA（已校准）补全到 5% 的部分，样本按实测占比加权。"
+          }
+        }
+      }
+    },
+    "退出" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出"
+          }
+        }
+      }
+    },
+    "需要在系统设置的登录项里允许" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow it under Login Items in System Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要在系统设置的登录项里允许"
+          }
+        }
+      }
+    },
+    "面板打开时的刷新间隔。面板关着时，菜单栏至少每 5 秒、应用耗电至少每 30 秒更新一次；功率读数始终至少每 2 秒一次，预计时间不受影响。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How often the open panel refreshes. With it closed, the menu bar updates every 5 s and app power every 30 s, or slower if you pick a longer interval. Power is always read at least every 2 s, so the time estimate isn't affected."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面板打开时的刷新间隔。面板关着时，菜单栏至少每 5 秒、应用耗电至少每 30 秒更新一次；功率读数始终至少每 2 秒一次，预计时间不受影响。"
+          }
+        }
+      }
+    },
+    "预测功耗　%.1f W" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Predicted power: %.1f W"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预测功耗　%.1f W"
+          }
+        }
+      }
+    },
+    "预计充满 · 估算中…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to full · estimating…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计充满 · 估算中…"
+          }
+        }
+      }
+    },
+    "预计充满 · 约 %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to full · about %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计充满 · 约 %@"
+          }
+        }
+      }
+    },
+    "预计可用 · 估算中…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time left · estimating…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计可用 · 估算中…"
+          }
+        }
+      }
+    },
+    "预计可用 · 约 %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time left · about %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计可用 · 约 %@"
+          }
+        }
+      }
+    },
+    "预计续航　%.1f Wh ÷ %.1f W ≈ %.2f 小时" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time left: %.1f Wh ÷ %.1f W ≈ %.2f h"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计续航　%.1f Wh ÷ %.1f W ≈ %.2f 小时"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
