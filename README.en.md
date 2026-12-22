@@ -27,7 +27,7 @@
   <img src="docs/images/panel-dark.png" width="340" alt="Panel (dark)">
 </p>
 
-> The interface follows your system language: Chinese or English. The screenshots show the Chinese one.
+> The interface is in Chinese or English: it follows your system language, or pick one in the panel. The screenshots show the Chinese one.
 
 ## Features
 

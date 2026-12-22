@@ -68,6 +68,7 @@ struct ContentView: View {
             PowerChart(samples: panel.history.samples)
             Divider()
             LoginItemToggle(openings: openings)
+            LanguagePicker(openings: openings)
             HStack {
                 Text("刷新").foregroundStyle(.secondary)
                 // Segments instead of a pop-up menu: no extra menu window (and none of the

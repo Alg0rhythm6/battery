@@ -256,6 +256,23 @@
         }
       }
     },
+    "切换后 battery 会自动重新打开。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "battery reopens by itself after switching."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换后 battery 会自动重新打开。"
+          }
+        }
+      }
+    },
     "刚拔掉电源或本机数据不足时，先用 macOS 给出的剩余时间；本机估算就绪后立即替换。" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1017,6 +1034,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "训练目标：实测部分加上按当时 EWMA（已校准）补全到 5% 的部分，样本按实测占比加权。"
+          }
+        }
+      }
+    },
+    "语言" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语言"
+          }
+        }
+      }
+    },
+    "跟随系统" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随系统"
           }
         }
       }
