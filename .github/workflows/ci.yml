@@ -13,27 +13,15 @@ concurrency:
 jobs:
   check:
     name: Lint, test and build
-    # Lint and logic tests need only the Swift toolchain. The app build needs Xcode 27
-    # (project.xcproj format) and is skipped, with a warning, until the runner has it.
-    runs-on: macos-latest
+    # The project.xcproj format needs Xcode 27, which macos-latest doesn't have.
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
-      # The newest installed Xcode, betas included: the project needs Xcode 27.
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest
-
-      - name: Check for Xcode 27
-        id: xcode
-        run: |
-          ls -d /Applications/Xcode*.app
-          major=$(xcodebuild -version | awk 'NR==1 { split($2, v, "."); print v[1] }')
-          echo "major=$major" >> "$GITHUB_OUTPUT"
-          if [ "$major" -lt 27 ]; then
-            echo "::warning::Runner has Xcode $major; the project's project.xcproj needs Xcode 27, so the app build is skipped. Lint and logic tests still run."
-          fi
+          xcode-version: latest-stable
 
       - name: Show toolchain
         run: |
@@ -50,7 +38,6 @@ jobs:
           "$RUNNER_TEMP/power-tests"
 
       - name: Build (Release, unsigned)
-        if: steps.xcode.outputs.major >= 27
         run: |
           set -o pipefail
           xcodebuild -scheme battery -configuration Release \
@@ -64,13 +51,11 @@ jobs:
           fi
 
       - name: Package app
-        if: steps.xcode.outputs.major >= 27
         run: |
           cd "$RUNNER_TEMP/dd/Build/Products/Release"
           ditto -c -k --keepParent battery.app "$RUNNER_TEMP/battery.zip"
 
       - uses: actions/upload-artifact@v7
-        if: steps.xcode.outputs.major >= 27
         with:
           name: battery-app
           path: ${{ runner.temp }}/battery.zip
