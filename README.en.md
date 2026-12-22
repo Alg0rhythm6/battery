@@ -41,7 +41,12 @@
 
 Download `battery-vX.Y.Z.zip` from [Releases](https://github.com/Alg0rhythm6/battery/releases), unzip it and move `battery.app` to Applications.
 
-The app is not notarized. On first launch, right-click it and choose Open, or run:
+The app is not notarized, so macOS blocks the first launch. To allow it:
+
+1. Double-click `battery.app` and dismiss the warning.
+2. Open System Settings › Privacy & Security, scroll down to battery and click Open Anyway.
+
+On macOS 14 you can also right-click the app and choose Open. Or run:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/battery.app

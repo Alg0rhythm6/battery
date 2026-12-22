@@ -37,7 +37,7 @@ jobs:
             build
 
       # Ad-hoc signed, not sandboxed (like macmon, to read SMC and per-process energy). It is not notarized,
-      # so on first launch users right-click the app and choose Open.
+      # so on first launch users allow it in System Settings (see README).
       - name: Sign ad hoc and package
         run: |
           app="$RUNNER_TEMP/dd/Build/Products/Release/battery.app"

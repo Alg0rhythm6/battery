@@ -40,7 +40,12 @@
 
 在 [Releases](https://github.com/Alg0rhythm6/battery/releases) 下载 `battery-vX.Y.Z.zip`，解压后把 `battery.app` 拖进「应用程序」。
 
-这个 app 没有经过 Apple 公证。第一次打开时请右键点击 `battery.app`，选择「打开」；或者在终端执行：
+这个 app 没有经过 Apple 公证，第一次打开会被 macOS 拦下。放行方法：
+
+1. 双击 `battery.app`，被拦下后关掉提示；
+2. 打开「系统设置 › 隐私与安全性」，往下找到 battery，点「仍要打开」。
+
+在 macOS 14 上，也可以右键点击 `battery.app`，选择「打开」。或者直接在终端执行：
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/battery.app
